@@ -8,7 +8,7 @@ import { extractErrorMessage } from '@/api/http';
 import { formatDateTime } from '@/utils/format';
 
 /**
- * E-learning → Timeline & Berita: linimasa semua konten yang dibagikan di kelas-kelas yang diampu dosen (tahun akademik
+ * E-learning → Timeline: linimasa semua konten yang dibagikan di kelas-kelas yang diampu dosen (tahun akademik
  * terpilih), terbaru di atas dan dikelompokkan per tanggal. Klik item untuk pratinjau.
  */
 type Item = KontenRingkas & { mataKuliah: string; kelasNama: string };
@@ -69,7 +69,7 @@ const buka = (it: Item) => {
 
 <template>
   <div>
-    <PageHeader title="Timeline & Berita" subtitle="Aktivitas terbaru materi, video, dan kuis di kelas-kelas Anda." />
+    <PageHeader title="Timeline" subtitle="Aktivitas terbaru materi, video, dan kuis di kelas-kelas Anda." />
     <ElearningShell>
       <div v-if="error" class="mb-4 px-3 py-2 rounded-md bg-error-container text-on-error-container text-body-sm">{{ error }}</div>
       <div v-if="loading" class="p-8 text-center text-body-sm text-on-surface-variant">Memuat...</div>

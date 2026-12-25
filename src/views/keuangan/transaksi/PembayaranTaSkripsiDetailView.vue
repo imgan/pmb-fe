@@ -5,6 +5,7 @@ import DataTable, { type DataTableColumn } from '@/components/ui/DataTable.vue';
 import Pagination from '@/components/ui/Pagination.vue';
 import PageSizeSelect from '@/components/ui/PageSizeSelect.vue';
 import TextInput from '@/components/ui/TextInput.vue';
+import AkunKasSelect from '@/components/keuangan/AkunKasSelect.vue';
 import DateInput from '@/components/ui/DateInput.vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue';
@@ -98,11 +99,11 @@ interface FormState {
   tanggalBayar: string;
   noBukti: string;
   bayar: number | null;
-  kodeBank: string;
+  akunKasId: number | null;
   keterangan: string;
 }
 const todayIso = () => new Date().toISOString().slice(0, 10);
-const emptyForm = (): FormState => ({ tanggalBayar: todayIso(), noBukti: '', bayar: null, kodeBank: '', keterangan: '' });
+const emptyForm = (): FormState => ({ tanggalBayar: todayIso(), noBukti: '', bayar: null, akunKasId: null, keterangan: '' });
 const form = reactive(emptyForm());
 const formError = ref<string | null>(null);
 const errors = reactive<Record<string, string>>({});
@@ -128,6 +129,7 @@ const handleSubmit = async () => {
   Object.keys(errors).forEach((k) => delete errors[k]);
   if (!form.tanggalBayar) errors.tanggalBayar = 'Tanggal bayar wajib diisi';
   if (!form.noBukti.trim()) errors.noBukti = 'No bukti wajib diisi';
+  if (!form.akunKasId) errors.akunKasId = 'Akun kas/bank tujuan wajib dipilih';
   if (!form.bayar || form.bayar <= 0) errors.bayar = 'Jumlah bayar wajib diisi';
   else if (tagihan.value && form.bayar > tagihan.value.sisa) errors.bayar = `Melebihi sisa tagihan (${formatCurrencyIdr(tagihan.value.sisa)})`;
   if (Object.keys(errors).length > 0) return;
@@ -141,7 +143,7 @@ const handleSubmit = async () => {
       tanggalBayar: form.tanggalBayar,
       noBukti: form.noBukti.trim(),
       nominal: Number(form.bayar),
-      kodeBank: form.kodeBank.trim() || null,
+      akunKasId: form.akunKasId,
       keterangan: form.keterangan.trim() || null,
     };
     await pembayaranTaSkripsiApi.create(payload);
@@ -301,7 +303,7 @@ const confirmDelete = async () => {
           />
           <p v-if="errors.bayar" class="mt-1 text-label-sm text-error">{{ errors.bayar }}</p>
         </label>
-        <TextInput v-model="form.kodeBank" label="Kode Bank" placeholder="mis. BCA, BRI" />
+        <AkunKasSelect v-model="form.akunKasId" :error="errors.akunKasId" />
         <TextInput v-model="form.keterangan" label="Keterangan" />
       </form>
       <template #footer>

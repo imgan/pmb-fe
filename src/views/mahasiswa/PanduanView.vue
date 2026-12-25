@@ -14,7 +14,8 @@ const bagian: PanduanBagian[] = [
         ringkas: 'Masuk memakai NIM atau email beserta password.',
         catatan: [
           'Password awal mahasiswa baru adalah NIM. Segera ganti setelah login pertama.',
-          'Lupa password? Minta BAAK/Prodi untuk mereset; password akan kembali menjadi NIM.',
+          'Lupa password? Klik Lupa password? di halaman login, isi NIM lalu verifikasi dengan tanggal lahir (atau NIK KTP bila tanggal lahir belum diisi). Password kembali menjadi NIM.',
+          'Bila verifikasi gagal, minta BAAK/Prodi untuk mereset password Anda.',
         ],
       },
       {
@@ -79,15 +80,27 @@ const bagian: PanduanBagian[] = [
         catatan: [
           'Matakuliah dengan nilai di bawah C wajib diulang dan bisa diambil kembali di KRS. Matakuliah mengulang boleh bentrok jadwal.',
           'Satu periode hanya punya satu KRS; matakuliah mengulang masuk ke KRS yang sama.',
-          'KRS bisa terhambat bila masih ada tunggakan tagihan melewati batas yang ditentukan keuangan.',
+          'KRS bisa terhambat bila masih ada tunggakan tagihan melewati batas yang ditentukan keuangan. Tagihan TA/Skripsi dan wisuda tidak ikut dihitung.',
         ],
+      },
+      {
+        judul: 'Kontrak Kuliah',
+        to: 'mahasiswa-kontrak-kuliah',
+        ringkas: 'Kontrak perkuliahan setiap matakuliah di KRS Anda, dikelompokkan per tahun akademik, yang diunggah oleh dosen pengampu.',
+        langkah: ['Klik Lihat Kontrak pada matakuliah untuk membuka kontraknya di popup (bisa di-scroll).', 'Klik Unduh di popup bila ingin menyimpan filenya.'],
+        catatan: ['Matakuliah bertanda Belum diunggah dosen berarti dosen pengampu belum mengunggah kontraknya.'],
       },
       {
         judul: 'E-learning',
         to: 'mahasiswa-elearning',
         ringkas: 'Materi, video, kuis, dan tugas dari dosen di kelas Anda.',
         langkah: ['Buka My Class dan pilih kelas.', 'Pelajari materi, kerjakan kuis, atau kumpulkan tugas. Jawaban kuis bisa disimpan sebagai draf sebelum dikirim.'],
-        catatan: ['Tersedia juga My Team untuk tugas kelompok, Timeline, Learning History, Obrolan, dan Jelajah materi kelas lain.'],
+        catatan: [
+          'Tersedia juga My Team untuk tugas kelompok, Timeline, Learning History, Obrolan, dan Jelajah materi kelas lain.',
+          'My Class, Beranda, dan Timeline hanya menampilkan kelas dari KRS semester aktif. Setelah pergantian semester, kelas lama beserta nilai dan progresnya ada di Learning History.',
+          'Di kolom komentar, medali tertinggi setiap mahasiswa tampil di samping namanya.',
+          'Tautan (http/https/www) di komentar bisa diklik dan otomatis terbuka di tab baru.',
+        ],
       },
       {
         judul: 'Cuti',
@@ -189,17 +202,80 @@ const bagian: PanduanBagian[] = [
       {
         judul: 'Pembayaran',
         to: 'mahasiswa-pembayaran',
-        ringkas: 'Riwayat tagihan dan pembayaran kuliah per semester serta nomor Virtual Account (VA) Anda.',
+        ringkas: 'Riwayat tagihan dan pembayaran kuliah per semester serta nomor Virtual Account (VA) Anda, ditambah tagihan TA/Skripsi dan wisuda beserta jadwal cicilan dan riwayat pembayarannya.',
         langkah: [
           'Salin nomor VA (tombol salin) lalu bayar melalui bank/aplikasi sesuai instruksi keuangan.',
           'Setelah pembayaran tercatat, cetak kwitansi dari baris pembayaran.',
         ],
-        catatan: ['Bila nomor VA belum tersedia, hubungi bagian keuangan.'],
+        catatan: ['Bila nomor VA belum tersedia, hubungi bagian keuangan.', 'Kwitansi dicetak di setengah atas kertas A4.', 'Tagihan TA/Skripsi dan wisuda boleh dicicil; pembayaran otomatis melunasi cicilan paling awal lebih dulu.'],
       },
       {
         judul: 'Cetak KTM',
         to: 'mahasiswa-ktm',
         ringkas: 'Cetak Kartu Tanda Mahasiswa. Bila ada data yang kurang (mis. foto), halaman menampilkan daftarnya — foto diatur lewat menu profil di pojok kanan atas.',
+      },
+    ],
+  },
+  {
+    id: 'mobile',
+    judul: 'Aplikasi Mobile SMART Mahasiswa',
+    icon: 'smartphone',
+    pengantar:
+      'Aplikasi Android SMART Mahasiswa memakai akun dan data yang sama dengan portal web ini. Panduan lengkap bergambar tersedia di dokumen "Panduan SMART - Aplikasi Mobile".',
+    menu: [
+      {
+        judul: 'Pasang & Masuk',
+        ringkas: 'Pasang aplikasi SMART Mahasiswa di HP Android, lalu masuk dengan NIM/email dan password portal mahasiswa.',
+        langkah: [
+          'Unduh berkas APK SMART Mahasiswa dari tautan resmi yang dibagikan kampus, lalu buka berkasnya dan pilih Pasang. Bila diminta, izinkan pemasangan dari sumber tersebut.',
+          'Buka aplikasi, isi NIM / Email dan Kata Sandi, centang Ingat saya bila perlu, lalu ketuk Masuk ke Akun.',
+          'Setelah berhasil masuk, aplikasi menawarkan Login Biometrik. Pilih Aktifkan agar selanjutnya cukup masuk dengan sidik jari / wajah.',
+        ],
+        catatan: [
+          'Sesi di aplikasi berlaku hingga 30 hari. Bila password diganti atau direset, Anda otomatis diminta masuk ulang.',
+          'Lupa sandi? Ketuk Lupa sandi? di halaman masuk, isi NIM, lalu verifikasi dengan tanggal lahir atau NIK KTP. Password kembali menjadi NIM.',
+          'Saat ini aplikasi tersedia untuk Android. Pengguna iPhone memakai portal web.',
+        ],
+      },
+      {
+        judul: 'Navigasi Aplikasi',
+        ringkas:
+          'Bar bawah berisi Jadwal, Tugas LMS, Beranda (tombol bulat di tengah), Nilai KHS, dan Profil. Ikon Obrolan dan Notifikasi ada di pojok kanan atas.',
+      },
+      {
+        judul: 'Beranda',
+        ringkas:
+          'Ringkasan IPK, persentase presensi, status UKT, kuliah hari ini, tenggat tugas/kuis terdekat, pengumuman kampus, dan menu cepat (Presensi, KRS Online, Kalender, UKT, Surat, Kartu Ujian, Kehadiran, E-learning).',
+      },
+      {
+        judul: 'Jadwal & Presensi Mandiri',
+        ringkas: 'Jadwal kuliah harian/mingguan dari KRS yang disetujui. Saat dosen menekan Mulai di kelas, tombol Presensi Sekarang / Saya Hadir aktif.',
+        langkah: ['Buka tab Jadwal, pilih hari.', 'Saat sesi berlangsung, ketuk Presensi Sekarang. Status berubah menjadi Hadir.'],
+        catatan: ['Minimal kehadiran untuk mengikuti UAS adalah 75%. Rekap per mata kuliah ada di menu Kehadiran.'],
+      },
+      {
+        judul: 'Tugas LMS & E-learning',
+        ringkas:
+          'Tab Tugas LMS menampilkan tugas dan kuis yang perlu dikerjakan, mendekati tenggat, dan yang sudah dikumpulkan beserta nilai & catatan dosen. Menu E-learning berisi Timeline (suka, komentar, bagikan) dan My Class.',
+        catatan: ['Mengerjakan kuis, mengunggah tugas, dan mengunduh lampiran masih dilakukan di portal web. Aplikasi menyediakan tombol untuk langsung membukanya.'],
+      },
+      {
+        judul: 'Nilai KHS & Transkrip',
+        ringkas: 'Pilih semester untuk melihat daftar nilai, IPS, IPK kumulatif, dan grafik tren IP. Nilai yang terkunci terbuka setelah angket dosen diisi (ketuk untuk mengisi angket).',
+      },
+      {
+        judul: 'Obrolan & Notifikasi',
+        ringkas: 'Obrolan grup kelas dan chat pribadi dengan dosen, teman, atau admin. Pesan bisa dibalas, disalin, atau ditarik. Notifikasi berisi info tugas, konten, nilai, komentar, dan medali baru.',
+      },
+      {
+        judul: 'Layanan Lain',
+        ringkas:
+          'Pembayaran (tagihan, sisa kewajiban, nomor Virtual Account), KTM digital, Kartu Ujian UTS/UAS (unduh/bagikan PDF), pengajuan Surat, Kalender Akademik, Pengumuman, Angket Dosen, dan Medali Saya.',
+      },
+      {
+        judul: 'Profil',
+        ringkas: 'Lihat biodata, ganti foto profil (kamera/galeri), ganti password, atur login biometrik, buka KTM, medali, angket dosen, dan Keluar.',
+        catatan: ['Mengubah biodata dilakukan di portal web (tombol Ubah biodata (portal web)).'],
       },
     ],
   },

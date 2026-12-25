@@ -23,7 +23,9 @@ const tab = ref<'kuis' | 'video'>(route.query.tab === 'video' ? 'video' : 'kuis'
 
 onMounted(async () => {
   try {
-    kelasList.value = await dosenElearningApi.kelas();
+    // Seluruh semester (aktif dulu) supaya kelas di Riwayat Kelas tetap bisa dilihat laporannya.
+    const semua = await dosenElearningApi.kelas({ semua: true });
+    kelasList.value = [...semua.filter((k) => k.tahunAjaranAktif), ...semua.filter((k) => !k.tahunAjaranAktif)];
     if (!kelasId.value && kelasList.value.length) kelasId.value = kelasList.value[0].id;
   } catch (err) {
     error.value = extractErrorMessage(err, 'Gagal memuat kelas');
@@ -83,7 +85,7 @@ const td = 'px-3 py-2 border border-outline-variant';
         <span class="sr-only">Kelas</span>
         <select v-model="kelasId" class="w-full px-3 py-2 border border-outline-variant rounded-md bg-surface-container-lowest text-body-sm">
           <option value="" disabled>-- Pilih kelas --</option>
-          <option v-for="k in kelasList" :key="k.id" :value="k.id">{{ k.kodeMataKuliah }} — {{ k.namaMataKuliah }} · Kelas {{ k.kelas }}</option>
+          <option v-for="k in kelasList" :key="k.id" :value="k.id">{{ k.kodeMataKuliah }} — {{ k.namaMataKuliah }} · Kelas {{ k.kelas }}{{ k.tahunAjaranAktif ? '' : ` (TA ${k.tahunAjaran ?? '-'})` }}</option>
         </select>
       </label>
       <div class="md:ml-auto inline-flex rounded-md border border-outline-variant overflow-hidden text-label-md self-start">

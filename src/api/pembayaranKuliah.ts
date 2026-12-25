@@ -8,6 +8,7 @@ export interface PembayaranKuliahPayload {
   noBukti: string;
   nominal: number;
   kodeBank?: string | null;
+  akunKasId?: number | null;
   keterangan?: string | null;
 }
 

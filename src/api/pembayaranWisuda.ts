@@ -9,6 +9,7 @@ export interface PembayaranWisudaPayload {
   noBukti: string;
   bayar: number;
   kodeBank?: string | null;
+  akunKasId?: number | null;
 }
 
 export interface PembayaranWisudaListQuery extends ListQuery {

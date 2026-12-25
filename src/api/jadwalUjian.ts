@@ -14,7 +14,11 @@ export interface JadwalUjianRow {
   semester: number | null;
   nidnDosen: string | null;
   dosen: string | null;
+  /** Ruangan tampil: ruangan ujian bila diisi, selain itu ruangan kuliah. */
   ruangan: string | null;
+  ruanganKuliah?: string | null;
+  /** Ruangan ujian yang diisi Prodi / BAAK (null = ikut ruangan kuliah). */
+  ruanganUjian?: string | null;
   jamKe: number | null;
   pengawas: string;
   tahunAjaran: string | null;
@@ -34,6 +38,8 @@ export interface SimpanJadwalUjianPayload {
   status: StatusUjian | null;
   sifat: string | null;
   tanggal: string | null;
+  /** Hanya modul Prodi / BAAK. */
+  ruangan?: string | null;
 }
 
 type ListResponse = ApiResponse<{ items: JadwalUjianRow[]; jenisUjian: JenisUjian; tahunAjaran: JadwalUjianList['tahunAjaran']; sifatOptions: string[] }> & {

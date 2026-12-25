@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue';
 import { useMahasiswaAuthStore } from '@/stores/mahasiswaAuth';
 import { extractErrorMessage } from '@/api/http';
 import { mahasiswaNilaiApi, type MatakuliahMengulang } from '@/api/mahasiswaPortal';
+import UnduhAplikasiCard from '@/components/UnduhAplikasiCard.vue';
 
 const mahasiswaAuthStore = useMahasiswaAuthStore();
 const loading = ref(true);
@@ -34,9 +35,13 @@ onMounted(async () => {
 
 <template>
   <div>
-    <header class="mb-8">
-      <h1 class="font-semibold text-headline-lg-mobile md:text-headline-lg text-primary">Dashboard</h1>
-      <p class="text-body-md text-on-surface-variant mt-1">Ringkasan profil akademik Anda.</p>
+    <header class="mb-8 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+      <div>
+        <h1 class="font-semibold text-headline-lg-mobile md:text-headline-lg text-primary">Dashboard</h1>
+        <p class="text-body-md text-on-surface-variant mt-1">Ringkasan profil akademik Anda.</p>
+      </div>
+      <!-- Unduh aplikasi mobile SMART Mahasiswa. -->
+      <UnduhAplikasiCard class="w-full lg:w-[26rem] shrink-0" />
     </header>
 
     <div v-if="loading" class="text-body-sm text-on-surface-variant">Memuat data...</div>

@@ -53,7 +53,7 @@ const simpan = async () => {
           </div>
           <h1 class="font-semibold text-headline-lg text-primary">Ganti Password</h1>
           <p class="text-body-md text-on-surface-variant mt-1">
-            {{ wajib ? 'Anda masih memakai password awal (nomor HP). Demi keamanan akun, buat password baru terlebih dahulu.' : 'Buat password baru untuk akun pendaftaran Anda.' }}
+            {{ wajib ? 'Anda masih memakai password awal (nomor HP). Disarankan membuat password baru demi keamanan akun (tidak wajib).' : 'Buat password baru untuk akun pendaftaran Anda.' }}
           </p>
         </div>
 

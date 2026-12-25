@@ -10,6 +10,7 @@ import JadwalPerkuliahanKelas from '@/components/kelas/JadwalPerkuliahanKelas.vu
 import JadwalUjianKelas from '@/components/kelas/JadwalUjianKelas.vue';
 import PresensiKelas from '@/components/kelas/PresensiKelas.vue';
 import RekapKuesionerKelas from '@/components/kelas/RekapKuesionerKelas.vue';
+import KontrakKuliahKelas from '@/components/kelas/KontrakKuliahKelas.vue';
 import { KELAS_KULIAH_API, dosenKelasKuliahApi, kelasKuliahApi as prodiKelasKuliahApi, type KelasKuliahDetail, type KelasKuliahRow } from '@/api/kelasKuliah';
 import { extractErrorMessage } from '@/api/http';
 import { usePermission } from '@/composables/usePermission';
@@ -54,7 +55,7 @@ const MENU_SAMPING = [
   { key: 'tugas', label: 'Tugas Kuliah' },
 ] as const;
 type MenuKey = (typeof MENU_SAMPING)[number]['key'];
-const SEGERA: MenuKey[] = ['kontrak', 'capaian', 'tugas'];
+const SEGERA: MenuKey[] = ['capaian', 'tugas'];
 const menu = ref<MenuKey>(MENU_SAMPING.find((m) => m.key === route.query.menu)?.key ?? 'nilai');
 watch(menu, (m) => router.replace({ query: { ...route.query, menu: m } }));
 const judul = computed(() => (menu.value === 'nilai' ? 'Komposisi Nilai Kelas' : MENU_SAMPING.find((m) => m.key === menu.value)?.label ?? ''));
@@ -195,6 +196,7 @@ const bukaRps = () => {
           <PresensiKelas v-else-if="menu === 'presensi'" :kelas-id="data.kelas.id" />
           <JadwalUjianKelas v-else-if="menu === 'ujian'" :kelas-id="data.kelas.id" :can-update="bisaUbahUjian" />
           <RekapKuesionerKelas v-else-if="menu === 'kuesioner'" :kelas-id="data.kelas.id" />
+          <KontrakKuliahKelas v-else-if="menu === 'kontrak'" :kelas-id="data.kelas.id" :bisa-kelola="portalDosen" />
 
           <!-- Detail Kelas -->
           <section v-else-if="menu === 'detail'" class="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden">

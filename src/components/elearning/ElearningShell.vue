@@ -2,9 +2,11 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import { obrolanApi } from '@/api/elearningSosial';
+import ProfilMedaliCard from '@/components/medali/ProfilMedaliCard.vue';
+import UnduhAplikasiCard from '@/components/UnduhAplikasiCard.vue';
 
 /**
- * Kerangka halaman E-learning (dosen & mahasiswa): menu samping (Beranda, My Class, Timeline & Berita, Obrolan, Jelajah) di kiri dan isi halaman
+ * Kerangka halaman E-learning (dosen & mahasiswa): menu samping (Beranda, My Class, Timeline, Obrolan, Jelajah) di kiri dan isi halaman
  * di kanan. Di layar kecil menu tampil horizontal di atas.
  */
 // portal: 'dosen' (default) / 'mahasiswa' — nama route berawalan portal (mis. mahasiswa-elearning-myclass).
@@ -17,12 +19,15 @@ const MENU = computed(() => {
     { name: `${p}-elearning-myclass`, label: 'My Class', icon: 'school', aktifUntuk: [`${p}-elearning-myclass`, `${p}-elearning-kelas`] },
     // Tugas / konten grup — khusus mahasiswa.
     ...(p === 'mahasiswa' ? [{ name: 'mahasiswa-elearning-myteam', label: 'My Team', icon: 'groups', aktifUntuk: ['mahasiswa-elearning-myteam'] }] : []),
-    { name: `${p}-elearning-timeline`, label: 'Timeline & Berita', icon: 'newspaper', aktifUntuk: [`${p}-elearning-timeline`] },
+    { name: `${p}-elearning-timeline`, label: 'Timeline', icon: 'newspaper', aktifUntuk: [`${p}-elearning-timeline`] },
     { name: `${p}-elearning-obrolan`, label: 'Obrolan', icon: 'forum', aktifUntuk: [`${p}-elearning-obrolan`] },
     { name: `${p}-elearning-jelajah`, label: 'Jelajah', icon: 'rocket_launch', aktifUntuk: [`${p}-elearning-jelajah`] },
     // Rekap & unduh laporan tugas — khusus dosen.
     ...(p === 'dosen'
-      ? [{ name: 'dosen-elearning-laporan-tugas', label: 'Laporan Tugas', icon: 'download', aktifUntuk: ['dosen-elearning-laporan-tugas'] }]
+      ? [
+          { name: 'dosen-elearning-laporan-tugas', label: 'Laporan Tugas', icon: 'download', aktifUntuk: ['dosen-elearning-laporan-tugas'] },
+          { name: 'dosen-elearning-riwayat', label: 'Riwayat Kelas', icon: 'history', aktifUntuk: ['dosen-elearning-riwayat'] },
+        ]
       : []),
     // Riwayat belajar semester lampau — khusus mahasiswa.
     ...(p === 'mahasiswa'
@@ -52,7 +57,10 @@ onBeforeUnmount(() => clearInterval(timerBelum));
 <template>
   <div class="flex flex-col lg:flex-row gap-6 items-start">
     <nav class="w-full lg:w-56 shrink-0 lg:sticky lg:top-36" aria-label="Menu E-learning">
-      <div class="flex lg:flex-col gap-1 overflow-x-auto rounded-xl border border-outline-variant bg-surface-container-lowest p-2">
+      <!-- Mahasiswa: foto profil + badge medali di atas menu -->
+      <ProfilMedaliCard v-if="portal === 'mahasiswa'" />
+      <!-- HP/tablet: menu membungkus ke baris berikutnya (tidak terpotong); desktop: menu vertikal. -->
+      <div class="flex flex-wrap lg:flex-col gap-1 rounded-xl border border-outline-variant bg-surface-container-lowest p-2">
         <RouterLink
           v-for="m in MENU"
           :key="m.name"
@@ -71,6 +79,8 @@ onBeforeUnmount(() => clearInterval(timerBelum));
           </span>
         </RouterLink>
       </div>
+      <!-- Mahasiswa: unduh aplikasi mobile (tampil di desktop & HP). -->
+      <UnduhAplikasiCard v-if="portal === 'mahasiswa'" ringkas class="mt-3" />
     </nav>
     <div class="flex-1 min-w-0 w-full">
       <slot />

@@ -3,6 +3,8 @@ import { http } from './http';
 import { dosenHttp } from './dosenHttp';
 import type { ApiResponse } from '@/types/common';
 import type { BobotObe, KomponenEvaluasi } from './bobotObe';
+import { dosenKontrakKuliahApi, type KontrakKuliahKelas } from './kontrakKuliah';
+import { filenameFromDisposition, type NamedBlob } from '@/utils/download';
 
 /** Prodi → Perkuliahan → Kelas Kuliah: daftar & detail kelas, Komposisi Nilai Kelas. */
 export interface KelasKuliahRow {
@@ -159,6 +161,15 @@ export const kelasKuliahApi = {
     const { data } = await http.get<ApiResponse<JadwalPerkuliahan>>(`/prodi/kelas-kuliah/${id}/jadwal-perkuliahan`);
     return data.data;
   },
+  /** Kontrak kuliah kelas (diunggah dosen pengampu). */
+  async kontrak(id: number | string): Promise<KontrakKuliahKelas> {
+    const { data } = await http.get<ApiResponse<KontrakKuliahKelas>>(`/prodi/kelas-kuliah/${id}/kontrak`);
+    return data.data;
+  },
+  async kontrakFile(id: number | string): Promise<NamedBlob> {
+    const { data, headers } = await http.get(`/prodi/kelas-kuliah/${id}/kontrak/file`, { responseType: 'blob' });
+    return { blob: data, filename: filenameFromDisposition(headers['content-disposition'], 'kontrak-kuliah') };
+  },
   async list(query: { tahunAjaranId?: number; jurusanId?: number; search?: string } = {}): Promise<KelasKuliahRow[]> {
     const { data } = await http.get<ApiResponse<KelasKuliahRow[]>>('/prodi/kelas-kuliah', { params: query });
     return data.data;
@@ -204,6 +215,11 @@ export const dosenKelasKuliahApi: KelasKuliahApi = {
     const { data } = await dosenHttp.get<ApiResponse<JadwalPerkuliahan>>(`/dosen-portal/kelas/${id}/jadwal-perkuliahan`);
     return data.data;
   },
+  async kontrak(id) {
+    const { data } = await dosenHttp.get<ApiResponse<KontrakKuliahKelas>>(`/dosen-portal/kontrak-kuliah/${id}`);
+    return data.data;
+  },
+  kontrakFile: (id) => dosenKontrakKuliahApi.file(Number(id)),
   async list() {
     const { data } = await dosenHttp.get<ApiResponse<{ id: number; kelas: string; kodeMataKuliah: string; namaMataKuliah: string; sks: number | null; semester?: number | null }[]>>(
       '/dosen-portal/jadwal',

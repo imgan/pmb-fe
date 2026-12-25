@@ -7,6 +7,7 @@ import PageSizeSelect from '@/components/ui/PageSizeSelect.vue';
 import SearchInput from '@/components/ui/SearchInput.vue';
 import SelectInput from '@/components/ui/SelectInput.vue';
 import TextInput from '@/components/ui/TextInput.vue';
+import AkunKasSelect from '@/components/keuangan/AkunKasSelect.vue';
 import DateInput from '@/components/ui/DateInput.vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import Modal from '@/components/ui/Modal.vue';
@@ -145,11 +146,11 @@ interface FormState {
   tanggalBayar: string;
   noBukti: string;
   nominal: number | null;
-  kodeBank: string;
+  akunKasId: number | null;
   keterangan: string;
 }
 const todayIso = () => new Date().toISOString().slice(0, 10);
-const emptyForm = (): FormState => ({ tanggalBayar: todayIso(), noBukti: '', nominal: null, kodeBank: '', keterangan: '' });
+const emptyForm = (): FormState => ({ tanggalBayar: todayIso(), noBukti: '', nominal: null, akunKasId: null, keterangan: '' });
 const form = reactive(emptyForm());
 const formError = ref<string | null>(null);
 const errors = reactive<Record<string, string>>({});
@@ -175,6 +176,7 @@ const handleSubmit = async () => {
   Object.keys(errors).forEach((k) => delete errors[k]);
   if (!form.tanggalBayar) errors.tanggalBayar = 'Tanggal bayar wajib diisi';
   if (!form.noBukti.trim()) errors.noBukti = 'No bukti wajib diisi';
+  if (!form.akunKasId) errors.akunKasId = 'Akun kas/bank tujuan wajib dipilih';
   if (!form.nominal || form.nominal <= 0) errors.nominal = 'Nominal wajib diisi';
   if (Object.keys(errors).length > 0) return;
   if (!activeItem.value) return;
@@ -186,7 +188,7 @@ const handleSubmit = async () => {
       tanggalBayar: form.tanggalBayar,
       noBukti: form.noBukti.trim(),
       nominal: Number(form.nominal),
-      kodeBank: form.kodeBank.trim() || null,
+      akunKasId: form.akunKasId,
       keterangan: form.keterangan.trim() || null,
     };
     if (activeItem.value.kind === 'KULIAH' && activeItem.value.tagihan) {
@@ -409,7 +411,7 @@ const confirmDelete = async () => {
           />
           <p v-if="errors.nominal" class="mt-1 text-label-sm text-error">{{ errors.nominal }}</p>
         </label>
-        <TextInput v-model="form.kodeBank" label="Kode Bank" placeholder="mis. BCA, BRI" />
+        <AkunKasSelect v-model="form.akunKasId" :error="errors.akunKasId" />
         <TextInput v-model="form.keterangan" label="Keterangan" />
       </form>
       <template #footer>

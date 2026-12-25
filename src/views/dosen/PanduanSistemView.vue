@@ -23,12 +23,13 @@ const bagian: PanduanBagian[] = [
           'Ganti foto profil dan ubah password dari jendela profil.',
           'Pilih Setting Tahun Akademik untuk melihat data periode lain (Jadwal Ujian, Kesediaan Mengajar, Dashboard, dll.).',
           'Halaman dimuat ulang otomatis; tahun akademik terpilih tampil di bawah nama Anda.',
+          'Bila yang terpilih bukan tahun ajaran aktif, muncul penanda kuning "sedang melihat data semester lama". Klik Kembali ke tahun aktif untuk mengosongkan pilihan; tanpa pilihan, portal otomatis memakai tahun ajaran aktif.',
         ],
       },
       {
         judul: 'Dashboard',
         to: 'dosen-dashboard',
-        ringkas: 'Ringkasan statistik (mahasiswa aktif, kehadiran mengajar, lulusan), pengumuman BAAK, dan biodata Anda pada SDM.',
+        ringkas: 'Ringkasan statistik (mahasiswa aktif, kehadiran mengajar, lulusan), pengumuman BAAK, dan biodata Anda pada SDM. Mahasiswa yang belum mengisi KRS periode tersebut dihitung Non-Aktif.',
         langkah: [
           'Ubah data pribadi & kontak (No Telp, WhatsApp, email) lalu simpan.',
           'Tambah/ubah/hapus riwayat pendidikan.',
@@ -88,14 +89,29 @@ const bagian: PanduanBagian[] = [
           'Gunakan Tambah Materi, Tambah Video, Tambah Kuis, atau Tambah Tugas.',
           'Pantau hasil kuis dan tugas dari halaman kelas.',
         ],
-        catatan: ['Tersedia juga Timeline, Obrolan, Jelajah materi kelas lain, dan Laporan Tugas (unduh Excel).'],
+        catatan: [
+          'Tersedia juga Timeline, Obrolan, Jelajah materi kelas lain, dan Laporan Tugas (unduh Excel; gambar jawaban tampil langsung di Excel, atau unduh Excel + semua file tugas dalam ZIP).',
+          'My Class hanya berisi kelas semester aktif. Saat pergantian semester, kelas lama otomatis pindah ke menu Riwayat Kelas (dikelompokkan per tahun ajaran) dan tetap bisa dibuka: materi, laporan tugas, dan nilai kuis.',
+        ],
       },
       {
         judul: 'Kelas Kuliah',
         to: 'dosen-kelas-kuliah',
-        ringkas: 'Daftar kelas yang Anda ampu pada tahun akademik terpilih beserta jadwal dan ruangnya.',
-        langkah: ['Klik Detail pada kelas untuk melihat info kelas dan tim Dosen Pengajar: NIDN, SKS, jadwal, Penanggung Jawab, dan Isi Kuesioner.'],
-        catatan: ['Hanya lihat — susunan dosen pengajar diatur BAAK/Prodi di Jadwal Kuliah.'],
+        ringkas: 'Daftar kelas yang Anda ampu pada tahun akademik terpilih beserta jadwal dan ruangnya, termasuk kontrak perkuliahan tiap kelas.',
+        langkah: [
+          'Klik Detail pada kelas untuk melihat info kelas dan tim Dosen Pengajar: NIDN, SKS, jadwal, Penanggung Jawab, dan Isi Kuesioner.',
+          'Kontrak kuliah: buka tab Kontrak Kuliah, lalu klik Unduh Template. File Word sudah berisi kop kampus, identitas mata kuliah (nama, kode, SKS, semester, prodi), kelas, tahun akademik, nama dan telepon dosen, serta CPMK dari RPS bila sudah diisi.',
+          'Lengkapi bagian yang masih kosong: ketua kelas, deskripsi mata kuliah, standar kompetensi, strategi pembelajaran, materi pokok, referensi, pokok bahasan rencana kuliah 16 minggu (minggu 8 UTS, minggu 16 UAS), lalu tanda tangan dosen, ketua kelas, dan ketua program studi.',
+          'Unggah file finalnya di tab yang sama: pilih file lalu klik Unggah Kontrak. PDF disarankan agar tampilannya sama di semua perangkat; Word (.docx/.doc) juga bisa, maksimal 10 MB.',
+          'Klik Lihat untuk membuka pratinjau kontrak di popup yang bisa di-scroll. Unggah file baru untuk mengganti, atau klik Hapus bila kontrak perlu ditarik.',
+        ],
+        catatan: [
+          'Susunan dosen pengajar diatur BAAK/Prodi di Jadwal Kuliah.',
+          'Nama file template: Kontrak-Perkuliahan-(nama mata kuliah)-(kode)-Semester-(semester)-(tahun akademik).docx.',
+          'Tabel skala nilai di template mengikuti skala resmi sistem (sama dengan perhitungan KHS/IPK). Bobot penilaian 10/20/30/40 hanya isian awal dan boleh disesuaikan.',
+          'Kontrak yang sudah diunggah langsung bisa dilihat mahasiswa kelas tersebut di menu Kontrak Kuliah portal mahasiswa, dan oleh Prodi di detail kelas (lihat saja).',
+          'Pratinjau tersedia untuk PDF dan Word .docx. File .doc versi lama hanya bisa diunduh.',
+        ],
       },
       {
         judul: 'Kehadiran Mengajar',

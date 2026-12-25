@@ -13,7 +13,7 @@ const bagian: PanduanBagian[] = [
       {
         judul: 'Impersonasi Akun',
         to: 'impersonasi',
-        ringkas: 'Daftar akun karyawan, dosen, dan mahasiswa. Klik Masuk untuk melihat dan membantu persis seperti tampilan akun tersebut.',
+        ringkas: 'Daftar akun karyawan, dosen, dan mahasiswa. Klik Masuk untuk melihat dan membantu persis seperti tampilan akun tersebut. Kolom Login Terakhir menunjukkan kapan pemilik akun terakhir login sendiri; masuk lewat impersonasi tidak mengubahnya.',
       },
       { judul: 'User Management', to: 'users', ringkas: 'Kelola akun admin dan staf yang dapat mengakses sistem.' },
       { judul: 'Role Management', to: 'roles', ringkas: 'Kelola role dan atur izin Lihat, Tambah, Ubah, dan Hapus per menu untuk setiap role.' },

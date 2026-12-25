@@ -8,6 +8,7 @@ import SearchInput from '@/components/ui/SearchInput.vue';
 import SelectInput from '@/components/ui/SelectInput.vue';
 import SearchableSelect from '@/components/ui/SearchableSelect.vue';
 import TextInput from '@/components/ui/TextInput.vue';
+import AkunKasSelect from '@/components/keuangan/AkunKasSelect.vue';
 import DateInput from '@/components/ui/DateInput.vue';
 import FileInput from '@/components/ui/FileInput.vue';
 import RowActions from '@/components/ui/RowActions.vue';
@@ -113,7 +114,7 @@ interface FormState {
   tanggalPelaksanaan: string;
   waktuPelaksanaan: string;
   bayar: number | null;
-  kodeBank: string;
+  akunKasId: number | null;
   keterangan: string;
   statusSertifikasi: StatusSertifikasi;
   buktiPembayaran: string | null;
@@ -130,7 +131,7 @@ const emptyForm = (): FormState => ({
   tanggalPelaksanaan: '',
   waktuPelaksanaan: '',
   bayar: null,
-  kodeBank: '',
+  akunKasId: null,
   keterangan: '',
   statusSertifikasi: 'MENUNGGU',
   buktiPembayaran: null,
@@ -157,7 +158,7 @@ watch(
       form.tanggalPelaksanaan = editing.tanggalPelaksanaan?.slice(0, 10) ?? '';
       form.waktuPelaksanaan = editing.waktuPelaksanaan ?? '';
       form.bayar = editing.bayar;
-      form.kodeBank = editing.kodeBank ?? '';
+      form.akunKasId = editing.akunKasId ?? null;
       form.keterangan = editing.keterangan ?? '';
       form.statusSertifikasi = editing.statusSertifikasi;
       form.buktiPembayaran = editing.buktiPembayaran;
@@ -175,6 +176,7 @@ const handleSubmit = async () => {
   if (!form.nim.trim()) errors.nim = 'Mahasiswa wajib dipilih';
   if (!form.tanggalBayar) errors.tanggalBayar = 'Tanggal bayar wajib diisi';
   if (!form.noBukti.trim()) errors.noBukti = 'No bukti wajib diisi';
+  if (!form.akunKasId) errors.akunKasId = 'Akun kas/bank tujuan wajib dipilih';
   if (!form.jenisPembayaran) errors.jenisPembayaran = 'Jenis pembayaran wajib dipilih';
   if (!form.caraPembayaran) errors.caraPembayaran = 'Cara pembayaran wajib dipilih';
   if (!form.bayar || form.bayar <= 0) errors.bayar = 'Jumlah bayar wajib diisi';
@@ -192,7 +194,7 @@ const handleSubmit = async () => {
       tanggalPelaksanaan: form.tanggalPelaksanaan || null,
       waktuPelaksanaan: form.waktuPelaksanaan || null,
       bayar: Number(form.bayar),
-      kodeBank: form.kodeBank.trim() || null,
+      akunKasId: form.akunKasId,
       keterangan: form.keterangan.trim() || null,
       statusSertifikasi: form.statusSertifikasi,
       buktiPembayaran: form.buktiPembayaran,
@@ -343,7 +345,7 @@ const handleSubmit = async () => {
           />
           <p v-if="errors.bayar" class="mt-1 text-label-sm text-error">{{ errors.bayar }}</p>
         </label>
-        <TextInput v-model="form.kodeBank" label="Kode Bank" placeholder="mis. BCA, BRI" />
+        <AkunKasSelect v-model="form.akunKasId" :error="errors.akunKasId" />
         <TextInput v-model="form.keterangan" label="Keterangan" />
         <SelectInput v-model="form.statusSertifikasi" label="Status Sertifikasi" :options="statusOptions" />
         <FileInput v-model="form.buktiPembayaran" label="Bukti Pembayaran" accept="application/pdf,image/png,image/jpeg" preview />

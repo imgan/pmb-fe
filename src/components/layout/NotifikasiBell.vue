@@ -66,6 +66,7 @@ const IKON: Record<TipeNotifikasi, { icon: string; kelas: string }> = {
   TUGAS: { icon: 'assignment_turned_in', kelas: 'bg-[#d97706]/12 text-[#92400e]' },
   KONTEN: { icon: 'library_books', kelas: 'bg-[#7c3aed]/10 text-[#5b21b6]' },
   NILAI: { icon: 'grading', kelas: 'bg-[#d83b3b]/10 text-[#a32020]' },
+  MEDALI: { icon: 'military_tech', kelas: 'bg-[#e2b22a]/20 text-[#8a6a10]' },
 };
 const relatif = (iso: string) => {
   const menit = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);

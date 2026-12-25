@@ -11,10 +11,8 @@ import BagikanPanel from '@/components/elearning/BagikanPanel.vue';
 import TimelinePost from '@/components/elearning/TimelinePost.vue';
 import Modal from '@/components/ui/Modal.vue';
 import { dosenElearningApi, type ElearningKelas, type JenisKonten, type KontenRingkas, type PesertaKelas } from '@/api/elearning';
-import { dosenPengumumanApi, type PengumumanDosen } from '@/api/dosenPortal';
 import { extractErrorMessage } from '@/api/http';
 import { dosenTahunAkademikStorage } from '@/api/dosenHttp';
-import { formatDate } from '@/utils/format';
 import MataKuliahIlustrasi from '@/components/elearning/MataKuliahIlustrasi.vue';
 import { toastError } from '@/utils/swal';
 
@@ -39,52 +37,16 @@ const load = async () => {
     loading.value = false;
   }
 };
-// Berita kampus = pengumuman BAAK yang tayang untuk dosen (gagal dimuat tidak mengganggu halaman).
-const berita = ref<PengumumanDosen[]>([]);
-onMounted(async () => {
-  load();
-  try {
-    berita.value = await dosenPengumumanApi.list();
-  } catch {
-    berita.value = [];
-  }
-});
+onMounted(load);
 
-/** Isi pengumuman berupa HTML (editor teks kaya) → teks biasa untuk cuplikan timeline. */
-const teksBiasa = (html: string) => {
-  const el = document.createElement('div');
-  el.innerHTML = html;
-  return (el.textContent ?? '').replace(/\s+/g, ' ').trim();
-};
-
-/** "8 hari lalu" untuk berita / item timeline. */
-const relatif = (iso: string) => {
-  const hari = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
-  if (hari <= 0) return 'hari ini';
-  if (hari === 1) return 'kemarin';
-  return hari < 30 ? `${hari} hari lalu` : formatDate(iso);
-};
-
-// ---- Timeline beranda: konten kelas + berita kampus, terbaru di atas ----
-const filterTimeline = ref<'semua' | 'kelas' | 'berita'>('semua');
-type ItemTimeline =
-  | { tipe: 'konten'; key: string; waktu: string; konten: KontenRingkas; mataKuliah: string; kelasNama: string }
-  | { tipe: 'berita'; key: string; waktu: string; berita: PengumumanDosen };
+// ---- Timeline beranda: konten kelas, terbaru di atas ----
 const BATAS_TIMELINE = 15;
-const timeline = computed<ItemTimeline[]>(() => {
-  const konten: ItemTimeline[] = katalog.value.flatMap((g) =>
-    g.konten.map((k) => ({ tipe: 'konten' as const, key: `k${k.id}`, waktu: k.createdAt, konten: k, mataKuliah: g.kelas.namaMataKuliah, kelasNama: g.kelas.kelas })),
-  );
-  const brt: ItemTimeline[] = berita.value.map((b) => ({ tipe: 'berita' as const, key: `b${b.id}`, waktu: b.tanggalTerbit, berita: b }));
-  const sumber = filterTimeline.value === 'kelas' ? konten : filterTimeline.value === 'berita' ? brt : [...konten, ...brt];
-  return sumber.sort((a, b) => new Date(b.waktu).getTime() - new Date(a.waktu).getTime()).slice(0, BATAS_TIMELINE);
-});
-const beritaOpen = ref(false);
-const beritaDipilih = ref<PengumumanDosen | null>(null);
-const bukaBerita = (b: PengumumanDosen) => {
-  beritaDipilih.value = b;
-  beritaOpen.value = true;
-};
+const timeline = computed(() =>
+  katalog.value
+    .flatMap((g) => g.konten.map((k) => ({ key: `k${k.id}`, waktu: k.createdAt, konten: k, mataKuliah: g.kelas.namaMataKuliah, kelasNama: g.kelas.kelas })))
+    .sort((a, b) => new Date(b.waktu).getTime() - new Date(a.waktu).getTime())
+    .slice(0, BATAS_TIMELINE),
+);
 
 // ---- Bagikan: pilih kelas lalu buka form konten baru ----
 const pilihKelasOpen = ref(false);
@@ -151,77 +113,28 @@ const ubah = async (k: KontenRingkas) => {
       </div>
 
       <template v-else>
-        <!-- Beranda: bagikan + timeline (kiri), berita kampus (kanan) -->
-        <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_20rem] gap-6 mb-10 items-start">
-          <div class="space-y-5 min-w-0">
-            <BagikanPanel @buat="mulaiBuat" />
+        <!-- Beranda: bagikan + timeline -->
+        <div class="space-y-5 min-w-0 mb-10">
+          <BagikanPanel @buat="mulaiBuat" />
 
-            <div class="flex items-center gap-3">
-              <h2 class="flex items-center gap-2 text-headline-sm font-semibold text-on-surface">
-                <span class="material-symbols-outlined" style="font-size: 22px">segment</span>Timeline
-              </h2>
-              <div class="ml-auto flex gap-2">
-                <button
-                  v-for="f in [
-                    { key: 'semua', label: 'Semua' },
-                    { key: 'kelas', label: 'Kelas' },
-                    { key: 'berita', label: 'Berita' },
-                  ] as const"
-                  :key="f.key"
-                  type="button"
-                  class="inline-flex items-center gap-1 px-3 py-1.5 rounded-md border text-label-md transition-colors"
-                  :class="filterTimeline === f.key ? 'bg-primary border-primary text-on-primary font-semibold' : 'border-outline-variant text-on-surface hover:bg-surface-container'"
-                  @click="filterTimeline = filterTimeline === f.key && f.key !== 'semua' ? 'semua' : f.key"
-                >
-                  {{ f.label }}
-                  <span v-if="filterTimeline === f.key && f.key !== 'semua'" class="material-symbols-outlined" style="font-size: 15px">close</span>
-                </button>
-              </div>
-            </div>
+          <h2 class="flex items-center gap-2 text-headline-sm font-semibold text-on-surface">
+            <span class="material-symbols-outlined" style="font-size: 22px">segment</span>Timeline
+          </h2>
 
-            <div v-if="!timeline.length" class="p-8 text-center text-body-sm text-on-surface-variant bg-surface-container-lowest border border-outline-variant rounded-xl">
-              {{ filterTimeline === 'berita' ? 'Belum ada berita kampus.' : 'Belum ada aktivitas. Bagikan materi, video, atau kuis pertama Anda di atas.' }}
-            </div>
-            <template v-for="it in timeline" :key="it.key">
-              <TimelinePost
-                v-if="it.tipe === 'konten'"
-                :konten="it.konten"
-                :mata-kuliah="it.mataKuliah"
-                :kelas-nama="it.kelasNama"
-                @buka="buka(it.konten, `${it.mataKuliah} · Kelas ${it.kelasNama}`)"
-              />
-              <article v-else class="rounded-xl border border-outline-variant bg-surface-container-lowest p-5">
-                <div class="flex items-center gap-3">
-                  <span class="w-11 h-11 rounded-full bg-[#0284c7]/12 text-[#075985] flex items-center justify-center shrink-0">
-                    <span class="material-symbols-outlined" style="font-size: 22px">campaign</span>
-                  </span>
-                  <div class="text-body-sm">
-                    <p><span class="font-semibold text-on-surface">Berita Kampus</span><span v-if="it.berita.isPenting" class="ml-2 px-1.5 py-0.5 rounded bg-[#d83b3b] text-white text-label-sm font-semibold">Penting</span></p>
-                    <p class="text-label-sm text-on-surface-variant">{{ relatif(it.berita.tanggalTerbit) }}</p>
-                  </div>
-                </div>
-                <button type="button" class="mt-3 text-left group" @click="bukaBerita(it.berita)">
-                  <h3 class="text-headline-sm font-semibold text-on-surface group-hover:text-primary">{{ it.berita.judul }}</h3>
-                  <p class="mt-1 text-body-sm text-on-surface-variant line-clamp-2">{{ teksBiasa(it.berita.isi) }}</p>
-                </button>
-              </article>
-            </template>
-            <div v-if="timeline.length >= BATAS_TIMELINE" class="text-center">
-              <RouterLink :to="{ name: 'dosen-elearning-timeline' }" class="text-label-md font-semibold text-primary hover:underline">Lihat timeline lengkap →</RouterLink>
-            </div>
+          <div v-if="!timeline.length" class="p-8 text-center text-body-sm text-on-surface-variant bg-surface-container-lowest border border-outline-variant rounded-xl">
+            Belum ada aktivitas. Bagikan materi, video, atau kuis pertama Anda di atas.
           </div>
-
-          <!-- Berita kampus -->
-          <aside class="xl:sticky xl:top-36">
-            <h2 class="text-headline-sm font-semibold text-on-surface mb-3">Berita Kampus</h2>
-            <div class="rounded-xl border border-outline-variant bg-surface-container-lowest divide-y divide-outline-variant">
-              <p v-if="!berita.length" class="p-5 text-body-sm text-on-surface-variant">Belum ada berita.</p>
-              <button v-for="b in berita.slice(0, 6)" :key="b.id" type="button" class="w-full text-left p-4 hover:bg-surface-container-low group" @click="bukaBerita(b)">
-                <p class="font-semibold text-on-surface leading-snug group-hover:text-primary line-clamp-3">{{ b.judul }}</p>
-                <p class="mt-1 text-label-sm text-on-surface-variant">{{ relatif(b.tanggalTerbit) }}</p>
-              </button>
-            </div>
-          </aside>
+          <TimelinePost
+            v-for="it in timeline"
+            :key="it.key"
+            :konten="it.konten"
+            :mata-kuliah="it.mataKuliah"
+            :kelas-nama="it.kelasNama"
+            @buka="buka(it.konten, `${it.mataKuliah} · Kelas ${it.kelasNama}`)"
+          />
+          <div v-if="timeline.length >= BATAS_TIMELINE" class="text-center">
+            <RouterLink :to="{ name: 'dosen-elearning-timeline' }" class="text-label-md font-semibold text-primary hover:underline">Lihat timeline lengkap →</RouterLink>
+          </div>
         </div>
 
         <!-- Katalog konten per kelas -->
@@ -304,11 +217,6 @@ const ubah = async (k: KontenRingkas) => {
       :pilihan-prasyarat="kontenKelasBaru"
       @saved="load"
     />
-    <!-- Detail berita -->
-    <Modal v-model="beritaOpen" :title="beritaDipilih?.judul ?? 'Berita'" :subtitle="beritaDipilih ? formatDate(beritaDipilih.tanggalTerbit) : ''" size="lg">
-      <!-- Isi pengumuman dari editor teks kaya BAAK (sama seperti halaman Pengumuman dosen). -->
-      <div v-if="beritaDipilih" class="berita-isi text-body-md text-on-surface" v-html="beritaDipilih.isi" />
-    </Modal>
     <KontenPreviewModal v-model="previewOpen" :konten-id="pilihan?.konten.id ?? null" :subtitle="pilihan?.mataKuliah" @ubah="pilihan && ubah(pilihan.konten)" />
     <KontenFormModal
       v-if="pilihan"
@@ -323,19 +231,3 @@ const ubah = async (k: KontenRingkas) => {
   </div>
 </template>
 
-<style scoped>
-.berita-isi :deep(p) {
-  margin-bottom: 0.5rem;
-}
-.berita-isi :deep(ul) {
-  list-style: disc;
-  padding-left: 1.25rem;
-}
-.berita-isi :deep(ol) {
-  list-style: decimal;
-  padding-left: 1.25rem;
-}
-.berita-isi :deep(a) {
-  text-decoration: underline;
-}
-</style>

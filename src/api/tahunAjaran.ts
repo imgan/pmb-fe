@@ -29,6 +29,8 @@ export interface MahasiswaCutiDiproses {
 export interface AktivasiTahunAjaranResult {
   tahunAjaran: TahunAjaran;
   totalMahasiswaAktif: number;
+  /** true = periode ini pernah diaktifkan sebelumnya, counter cuti tidak ditambah lagi. */
+  cutiSudahDiproses: boolean;
   cutiDiproses: MahasiswaCutiDiproses[];
   melebihiMasaStudi: MahasiswaLebihMasaStudi[];
 }
@@ -42,4 +44,18 @@ export const tahunAjaranApi = {
     const { data } = await http.post<ApiResponse<AktivasiTahunAjaranResult>>(`/tahun-ajaran/${id}/aktifkan`);
     return data.data;
   },
+
+  /** LULUS = dibuatkan data yudisium; NONAKTIF = status keluar HABIS_MASA_STUDI. */
+  async tindakLanjutMasaStudi(payload: { mahasiswaIds: number[]; aksi: AksiMasaStudi }): Promise<TindakLanjutMasaStudiResult> {
+    const { data } = await http.post<ApiResponse<TindakLanjutMasaStudiResult>>('/tahun-ajaran/tindak-lanjut-masa-studi', payload);
+    return data.data;
+  },
 };
+
+export type AksiMasaStudi = 'LULUS' | 'NONAKTIF';
+
+export interface TindakLanjutMasaStudiResult {
+  aksi: AksiMasaStudi;
+  diproses: number[];
+  dilewati: number[];
+}

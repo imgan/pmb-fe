@@ -33,6 +33,7 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Akademik',
     children: [
       { icon: 'assignment', label: 'KRS', name: 'mahasiswa-krs' },
+      { icon: 'contract', label: 'Kontrak Kuliah', name: 'mahasiswa-kontrak-kuliah' },
       { icon: 'cast_for_education', label: 'E-learning', name: 'mahasiswa-elearning' },
       { icon: 'event_busy', label: 'Cuti', name: 'mahasiswa-pengajuan-cuti' },
       { icon: 'menu_book', label: 'Kurikulum', name: 'mahasiswa-kurikulum' },
@@ -59,7 +60,15 @@ const NAV_ITEMS: NavItem[] = [
     ],
   },
   { icon: 'payments', label: 'Pembayaran', name: 'mahasiswa-pembayaran' },
-  { icon: 'id_card', label: 'Cetak KTM', name: 'mahasiswa-ktm' },
+  {
+    icon: 'print',
+    label: 'Cetak',
+    children: [
+      { icon: 'id_card', label: 'Cetak KTM', name: 'mahasiswa-ktm' },
+      { icon: 'assignment_ind', label: 'Kartu UTS', name: 'mahasiswa-kartu-uts' },
+      { icon: 'assignment_turned_in', label: 'Kartu UAS', name: 'mahasiswa-kartu-uas' },
+    ],
+  },
   { icon: 'help', label: 'Panduan', name: 'mahasiswa-panduan' },
 ];
 

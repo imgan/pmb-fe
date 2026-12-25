@@ -4,6 +4,12 @@ import type { ApiResponse, ImportResult } from '@/types/common';
 import type { HariKuliah, JadwalKuliah } from '@/types/entities';
 
 /** Peserta kelas (KRS) + rekap kehadiran — Master Monitoring BAAK. */
+export interface KelasOptionDetail {
+  kelas: string;
+  prodi: string | null;
+  jumlahMk: number;
+}
+
 export interface PesertaKelas {
   id: number;
   mahasiswaId: number;
@@ -83,6 +89,11 @@ export const jadwalKuliahApi = {
   },
   async kelasOptions(): Promise<string[]> {
     const { data } = await http.get<ApiResponse<string[]>>('/jadwal-kuliah/kelas-options');
+    return data.data;
+  },
+  /** Kelas + prodi + jumlah mata kuliah (label filter yang informatif). */
+  async kelasOptionsDetail(): Promise<KelasOptionDetail[]> {
+    const { data } = await http.get<ApiResponse<KelasOptionDetail[]>>('/jadwal-kuliah/kelas-options-detail');
     return data.data;
   },
   async exportExcel(): Promise<Blob> {

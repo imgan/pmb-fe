@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { onMounted, reactive, ref } from 'vue';
 import PublicHeader from '@/components/public/PublicHeader.vue';
 import PublicFooter from '@/components/public/PublicFooter.vue';
 import SelectInput from '@/components/ui/SelectInput.vue';
-import CheckboxToggle from '@/components/ui/CheckboxToggle.vue';
-import PesertaBiodataFields from '@/components/peserta/PesertaBiodataFields.vue';
-import { biodataKosong, biodataPayload, validasiBiodata } from '@/components/peserta/biodataForm';
+import TextInput from '@/components/ui/TextInput.vue';
 import { publicApi } from '@/api/public';
 import { usePesertaAuthStore } from '@/stores/pesertaAuth';
 import { extractErrorMessage } from '@/api/http';
@@ -29,18 +27,7 @@ const form = reactive({
   sumberInformasiId: '' as number | '',
 });
 const errors = reactive<Record<string, string>>({});
-// Biodata lengkap diisi sekaligus saat mendaftar (tersimpan & terkunci bersama akun).
-const biodata = reactive(biodataKosong());
-const biodataErrors = reactive<Record<string, string>>({});
-const semuaError = computed(() => ({ ...errors, ...biodataErrors }));
-const isAgree = ref(false);
-// No. WhatsApp ikut No. HP selama belum diubah sendiri.
-watch(
-  () => form.noTelepon,
-  (baru, lama) => {
-    if (!biodata.noWhatsapp || biodata.noWhatsapp === lama) biodata.noWhatsapp = baru;
-  }
-);
+// Pendaftaran cukup data wajib akun; biodata lengkap & dokumen dilengkapi peserta setelah masuk (menu Biodata).
 const formError = ref<string | null>(null);
 const submitting = ref(false);
 const success = ref(false);
@@ -68,11 +55,10 @@ const validate = (): boolean => {
   if (!form.jurusanId) errors.jurusanId = 'Pilihan program studi wajib dipilih';
   if (!form.noTelepon.trim()) errors.noTelepon = 'Nomor telepon wajib diisi';
   if (!form.email.trim()) errors.email = 'Alamat email wajib diisi';
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) errors.email = 'Format email tidak valid';
   if (!form.jalur) errors.jalur = 'Jalur pendaftaran wajib dipilih';
   if (!form.sumberInformasiId) errors.sumberInformasiId = 'Sumber informasi wajib dipilih';
-  if (!isAgree.value) errors.isAgree = 'Anda harus menyetujui pernyataan di atas';
-  const biodataValid = validasiBiodata(biodata, biodataErrors);
-  return Object.keys(errors).length === 0 && biodataValid;
+  return Object.keys(errors).length === 0;
 };
 
 const handleSubmit = async () => {
@@ -92,7 +78,6 @@ const handleSubmit = async () => {
       email: form.email.trim(),
       beasiswaId: form.jalur === 'mandiri' || !form.jalur ? null : Number(form.jalur),
       sumberInformasiId: form.sumberInformasiId ? Number(form.sumberInformasiId) : null,
-      biodata: biodataPayload(biodata, isAgree.value),
     });
     success.value = true;
   } catch (err) {
@@ -113,7 +98,7 @@ const handleSubmit = async () => {
       <div class="text-center mb-10">
         <h1 class="text-headline-lg-mobile md:text-headline-lg font-semibold text-primary mb-3">Formulir Pendaftaran</h1>
         <p class="text-body-md text-on-surface-variant max-w-xl mx-auto">
-          Lengkapi data di bawah ini untuk mendaftar. Setelah mendaftar, masuk menggunakan nomor HP sebagai username dan password awal.
+          Isi data singkat di bawah ini untuk membuat akun. Biodata lengkap dan dokumen bisa dilengkapi setelah masuk, menggunakan nomor HP sebagai username dan password.
         </p>
       </div>
 
@@ -124,8 +109,8 @@ const handleSubmit = async () => {
           </div>
           <h2 class="text-headline-md font-semibold text-primary mb-2">Pendaftaran Berhasil!</h2>
           <p class="text-body-md text-on-surface-variant max-w-md mb-8">
-            Masuk dengan <strong>nomor HP {{ form.noTelepon }}</strong> sebagai username <strong>dan</strong> password awal, lalu buat
-            password baru dan upload dokumen pendaftaran. Detail akun juga dikirim ke <strong>{{ form.email }}</strong>.
+            Masuk dengan <strong>nomor HP {{ form.noTelepon }}</strong> sebagai username <strong>dan</strong> password, lalu lengkapi
+            biodata dan upload dokumen pendaftaran. Detail akun juga dikirim ke <strong>{{ form.email }}</strong>.
           </p>
           <RouterLink
             to="/pendaftaran/masuk"
@@ -188,19 +173,19 @@ const handleSubmit = async () => {
 
         <section class="bg-surface-container-lowest border border-outline-variant rounded-xl shadow-sm p-6 md:p-8">
           <h2 class="text-headline-md font-semibold text-primary mb-6 flex items-center gap-2 border-b border-outline-variant pb-4">
-            <span class="material-symbols-outlined">person</span> Biodata Personal
+            <span class="material-symbols-outlined">person</span> Data Pendaftar
           </h2>
-          <PesertaBiodataFields :form="biodata" :errors="semuaError" :akun="form" :sekolah="form" />
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div class="md:col-span-2">
+              <TextInput v-model="form.namaLengkap" label="Nama Lengkap" required :error="errors.namaLengkap" hint="Sesuai ijazah / KTP" />
+            </div>
+            <TextInput v-model="form.noTelepon" label="No. HP / WhatsApp" required :error="errors.noTelepon" hint="Dipakai sebagai username dan password untuk masuk" />
+            <TextInput v-model="form.email" type="email" label="Email" required :error="errors.email" hint="Detail akun dikirim ke email ini" />
+            <div class="md:col-span-2">
+              <TextInput v-model="form.asalSekolah" label="Nama Asal Sekolah" required :error="errors.asalSekolah" />
+            </div>
+          </div>
         </section>
-
-        <div class="px-4 py-4 rounded-lg border-2 border-dashed border-error/40 bg-error-container/40">
-          <CheckboxToggle
-            v-model="isAgree"
-            label="Data saya entrikan adalah benar dan valid"
-            description="Apabila didapati data yang tidak valid di kemudian hari, saya siap bertanggung jawab terhadap akibat dari kekeliruan data yang saya entrikan."
-          />
-          <p v-if="errors.isAgree" class="mt-2 text-label-sm text-error">{{ errors.isAgree }}</p>
-        </div>
 
         <button
           type="submit"

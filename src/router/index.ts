@@ -180,6 +180,13 @@ const routes: RouteRecordRaw[] = [
         meta: { dosenAuth: true },
       },
       {
+        // Kelas semester lampau — sebelum 'e-learning/:id'.
+        path: 'e-learning/riwayat-kelas',
+        name: 'dosen-elearning-riwayat',
+        component: () => import('@/views/dosen/ElearningRiwayatKelasView.vue'),
+        meta: { dosenAuth: true },
+      },
+      {
         // Laporan tugas per kelas + unduh Excel — sebelum 'e-learning/:id'.
         path: 'e-learning/laporan-tugas',
         name: 'dosen-elearning-laporan-tugas',
@@ -363,6 +370,12 @@ const routes: RouteRecordRaw[] = [
         meta: { mahasiswaAuth: true },
       },
       {
+        path: 'kontrak-kuliah',
+        name: 'mahasiswa-kontrak-kuliah',
+        component: () => import('@/views/mahasiswa/KontrakKuliahView.vue'),
+        meta: { mahasiswaAuth: true },
+      },
+      {
         path: 'pembayaran',
         name: 'mahasiswa-pembayaran',
         component: () => import('@/views/mahasiswa/PembayaranView.vue'),
@@ -410,6 +423,20 @@ const routes: RouteRecordRaw[] = [
         path: 'ktm',
         name: 'mahasiswa-ktm',
         component: () => import('@/views/mahasiswa/KtmView.vue'),
+        meta: { mahasiswaAuth: true },
+      },
+      {
+        path: 'kartu-uts',
+        name: 'mahasiswa-kartu-uts',
+        component: () => import('@/views/mahasiswa/KartuUjianView.vue'),
+        props: { jenis: 'uts' },
+        meta: { mahasiswaAuth: true },
+      },
+      {
+        path: 'kartu-uas',
+        name: 'mahasiswa-kartu-uas',
+        component: () => import('@/views/mahasiswa/KartuUjianView.vue'),
+        props: { jenis: 'uas' },
         meta: { mahasiswaAuth: true },
       },
       {
@@ -722,6 +749,12 @@ const routes: RouteRecordRaw[] = [
         name: 'baak-jadwal-kuliah',
         component: () => import('@/views/baak/JadwalKuliahView.vue'),
         meta: { menuCode: MENU.JADWAL_KULIAH_MANAGEMENT },
+      },
+      {
+        path: 'jadwal-ujian',
+        name: 'baak-jadwal-ujian',
+        component: () => import('@/views/baak/JadwalUjianView.vue'),
+        meta: { menuCode: MENU.BAAK_JADWAL_UJIAN_MANAGEMENT },
       },
       {
         path: 'mata-kuliah',
@@ -1510,6 +1543,30 @@ const routes: RouteRecordRaw[] = [
         meta: { menuCode: MENU.ADMIN_README_MANAGEMENT },
       },
       {
+        path: 'pengaturan-fitur',
+        name: 'admin-pengaturan-fitur',
+        component: () => import('@/views/admin/PengaturanFiturView.vue'),
+        meta: { menuCode: MENU.ADMIN_PENGATURAN_FITUR_MANAGEMENT },
+      },
+      {
+        path: 'medali',
+        name: 'admin-medali',
+        component: () => import('@/views/admin/MedaliView.vue'),
+        meta: { menuCode: MENU.ADMIN_MEDALI_MANAGEMENT },
+      },
+      {
+        path: 'unduhan-apk',
+        name: 'admin-unduhan-apk',
+        component: () => import('@/views/admin/UnduhanApkView.vue'),
+        meta: { menuCode: MENU.ADMIN_APK_MANAGEMENT },
+      },
+      {
+        path: 'panduan-dosen',
+        name: 'admin-panduan-dosen',
+        component: () => import('@/views/admin/PanduanDosenView.vue'),
+        meta: { menuCode: MENU.ADMIN_PANDUAN_DOSEN_MANAGEMENT },
+      },
+      {
         path: 'impersonasi',
         name: 'impersonasi',
         component: () => import('@/views/system/ImpersonasiView.vue'),
@@ -1656,11 +1713,10 @@ const routes: RouteRecordRaw[] = [
         meta: { menuCode: MENU.LMS_FORUM_MANAGEMENT },
       },
       {
-        // Data pengumuman yang sama dengan BAAK → Pengumuman (tampil sebagai Berita Kampus di e-learning).
-        path: 'pengumuman',
-        name: 'lms-pengumuman',
-        component: () => import('@/views/baak/PengumumanView.vue'),
-        meta: { menuCode: MENU.LMS_PENGUMUMAN_MANAGEMENT },
+        path: 'obrolan',
+        name: 'lms-obrolan',
+        component: () => import('@/views/lms/ObrolanView.vue'),
+        meta: { menuCode: MENU.LMS_OBROLAN_MANAGEMENT },
       },
       {
         path: 'readme',
@@ -1841,10 +1897,7 @@ router.beforeEach(async (to) => {
     if (!pesertaAuthStore.isAuthenticated) {
       return { name: 'pendaftaran-masuk', query: { redirect: to.fullPath } };
     }
-    // Password awal (nomor HP) harus diganti sebelum halaman pendaftaran lain bisa dibuka.
-    if (pesertaAuthStore.peserta?.wajibGantiPassword && to.name !== 'pendaftaran-ganti-password') {
-      return { name: 'pendaftaran-ganti-password', query: { redirect: to.fullPath } };
-    }
+    // Ganti password awal (nomor HP) tidak wajib lagi: peserta bisa langsung memakai portal pendaftaran.
     return true;
   }
 

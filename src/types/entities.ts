@@ -8,7 +8,7 @@ export interface Role {
   updatedAt?: string;
 }
 
-export type ModuleCode = 'pmb' | 'baak' | 'sdi' | 'prodi' | 'keuangan' | 'sim' | 'admin' | 'lms';
+export type ModuleCode = 'pmb' | 'baak' | 'sdi' | 'prodi' | 'keuangan' | 'sim' | 'admin' | 'lms' | 'finance';
 
 export interface Menu {
   id: number;
@@ -495,6 +495,15 @@ export interface Mahasiswa {
   statusKeluar: StatusKeluarMahasiswa | null;
   tanggalKeluar: string | null;
   alasanKeluar: string | null;
+  lastLoginAt?: string | null;
+  /** Perangkat login terakhir: 'mobile' (aplikasi) / 'web'. */
+  lastLoginPerangkat?: string | null;
+  /** Waktu login terakhir via aplikasi mobile (null = belum pernah pakai aplikasi). */
+  mobileLoginAt?: string | null;
+  /** IP login terakhir. */
+  lastLoginIp?: string | null;
+  /** Jenis perangkat login terakhir (mis. "Samsung SM-G991B · Android 14 · App 1.0.0"). */
+  lastLoginDevice?: string | null;
   photo?: string | null;
   golonganKelas?: GolonganKelas;
   jurusan?: Jurusan;
@@ -736,6 +745,10 @@ export interface KehadiranDosen {
   /** Uraian materi (Pokok Bahasan). */
   uraian?: string | null;
   keterangan: string | null;
+  /** Jam mulai & selesai mengajar (HH:MM:SS) serta pertemuan ke-berapa. */
+  jamMasuk?: string | null;
+  jamKeluar?: string | null;
+  pertemuanKe?: number | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -1372,6 +1385,7 @@ export interface PembayaranKuliah {
   noBukti: string;
   nominal: number;
   kodeBank: string | null;
+  akunKasId?: number | null;
   keterangan: string | null;
   createdAt?: string;
   updatedAt?: string;
@@ -1536,6 +1550,7 @@ export interface PerpanjanganTaSkripsi {
   noBukti: string;
   nominal: number;
   kodeBank: string | null;
+  akunKasId?: number | null;
   keterangan: string | null;
   createdAt?: string;
   updatedAt?: string;
@@ -1554,6 +1569,7 @@ export interface PembayaranTaSkripsi {
   noBukti: string;
   nominal: number;
   kodeBank: string | null;
+  akunKasId?: number | null;
   keterangan: string | null;
   createdAt?: string;
   updatedAt?: string;
@@ -1609,6 +1625,7 @@ export interface PembayaranLain {
   noBukti: string;
   nominal: number;
   kodeBank: string | null;
+  akunKasId?: number | null;
   keterangan: string | null;
   createdAt?: string;
   updatedAt?: string;
@@ -1630,6 +1647,7 @@ export interface PembayaranSp {
   noBukti: string;
   nominal: number;
   kodeBank: string | null;
+  akunKasId?: number | null;
   keterangan: string | null;
   createdAt?: string;
   updatedAt?: string;
@@ -1683,6 +1701,7 @@ export interface KasirTransaksi {
   noBukti: string;
   nominal: number;
   kodeBank: string | null;
+  akunKasId?: number | null;
   nim: string;
   namaLengkap: string;
   kasir: string;
@@ -1861,6 +1880,7 @@ export interface PembayaranSertifikasi {
   waktuPelaksanaan: string | null;
   bayar: number;
   kodeBank: string | null;
+  akunKasId?: number | null;
   keterangan: string | null;
   statusSertifikasi: StatusSertifikasi;
   buktiPembayaran: string | null;
@@ -1878,6 +1898,7 @@ export interface PembayaranWisuda {
   periode: string;
   bayar: number;
   kodeBank: string | null;
+  akunKasId?: number | null;
   createdAt?: string;
   updatedAt?: string;
 }

@@ -10,6 +10,9 @@ export interface BatasTagihanAkademik {
   minBayarKrs: number;
   utsAktif: boolean;
   minBayarUts: number;
+  /** UAS (cetak kartu UAS), default 100%. */
+  uasAktif: boolean;
+  minBayarUas: number;
   nilaiAktif: boolean;
   minBayarNilai: number;
   updatedAt: string | null;
@@ -17,10 +20,10 @@ export interface BatasTagihanAkademik {
 
 export type BatasTagihanAkademikPayload = Pick<
   BatasTagihanAkademik,
-  'krsAktif' | 'minBayarKrs' | 'utsAktif' | 'minBayarUts' | 'nilaiAktif' | 'minBayarNilai'
+  'krsAktif' | 'minBayarKrs' | 'utsAktif' | 'minBayarUts' | 'uasAktif' | 'minBayarUas' | 'nilaiAktif' | 'minBayarNilai'
 >;
 
-export type JenisCekal = 'krs' | 'uts' | 'nilai';
+export type JenisCekal = 'krs' | 'uts' | 'uas' | 'nilai';
 
 export interface StatusCekalMahasiswa {
   mahasiswaId: number;
@@ -34,6 +37,7 @@ export interface StatusCekalMahasiswa {
   persenDibayar: number | null;
   krs: boolean;
   uts: boolean;
+  uas: boolean;
   nilai: boolean;
 }
 

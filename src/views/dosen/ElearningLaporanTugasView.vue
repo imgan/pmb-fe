@@ -23,15 +23,29 @@ const data = ref<LaporanTugasKelas | null>(null);
 const loadingKelas = ref(false);
 const loading = ref(false);
 const error = ref<string | null>(null);
-// Tombol yang sedang mengunduh: 'semua' atau id tugas.
-const mengunduh = ref<'semua' | number | null>(null);
+// Tombol yang sedang mengunduh: 'semua' / id tugas (Excel) atau 'zip-semua' / 'zip-<id>' (ZIP + lampiran).
+const mengunduh = ref<string | number | null>(null);
+
+// Pilihan kelas dikelompokkan per tahun ajaran (semester aktif di atas).
+const kelompokKelas = computed(() => {
+  const grup: { label: string; kelas: ElearningKelas[] }[] = [];
+  kelas.value.forEach((k) => {
+    const label = `${k.tahunAjaran ?? 'Tanpa tahun ajaran'}${k.tahunAjaranAktif ? ' (aktif)' : ''}`;
+    let g = grup.find((x) => x.label === label);
+    if (!g) grup.push((g = { label, kelas: [] }));
+    g.kelas.push(k);
+  });
+  return grup;
+});
 
 const kelasTerpilih = computed(() => kelas.value.find((k) => k.id === kelasId.value) ?? null);
 
 onMounted(async () => {
   loadingKelas.value = true;
   try {
-    kelas.value = await dosenElearningApi.kelas();
+    // Seluruh semester (kelas aktif dulu) supaya tugas kelas di Riwayat Kelas tetap bisa diunduh.
+    const semua = await dosenElearningApi.kelas({ semua: true });
+    kelas.value = [...semua.filter((k) => k.tahunAjaranAktif), ...semua.filter((k) => !k.tahunAjaranAktif)];
     const dariQuery = Number(route.query.kelas);
     kelasId.value = kelas.value.some((k) => k.id === dariQuery) ? dariQuery : (kelas.value[0]?.id ?? '');
   } catch (err) {
@@ -72,6 +86,22 @@ const unduh = async (kontenId: number | null = null, judul = '') => {
   }
 };
 
+/** ZIP: Excel laporan + semua file jawaban mahasiswa (gambar, PDF, dokumen) per tugas. */
+const unduhZip = async (kontenId: number | null = null, judul = '') => {
+  if (!data.value) return;
+  const k = data.value.kelas;
+  mengunduh.value = kontenId ? `zip-${kontenId}` : 'zip-semua';
+  try {
+    const blob = await dosenElearningApi.exportLaporanTugasZip(k.id, kontenId);
+    const dasar = `${aman(k.kodeMataKuliah)}-${aman(k.kelas)}`;
+    downloadBlob(blob, kontenId ? `laporan-tugas-${aman(judul).slice(0, 40)}-${dasar}-lampiran.zip` : `laporan-tugas-${dasar}-lampiran.zip`);
+  } catch (err) {
+    toastError(extractErrorMessage(err, 'Gagal mengunduh lampiran'));
+  } finally {
+    mengunduh.value = null;
+  }
+};
+
 const total = computed(() => {
   const t = data.value?.tugas ?? [];
   return { tugas: t.length, dikumpulkan: t.reduce((s, x) => s + x.dikumpulkan, 0), penerima: t.reduce((s, x) => s + x.penerima, 0), dinilai: t.reduce((s, x) => s + x.dinilai, 0) };
@@ -97,11 +127,22 @@ const persen = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
               :disabled="loadingKelas || !kelas.length"
             >
               <option v-if="!kelas.length" value="">{{ loadingKelas ? 'Memuat...' : 'Belum ada kelas yang diampu' }}</option>
-              <option v-for="k in kelas" :key="k.id" :value="k.id">{{ k.namaMataKuliah }} ({{ k.kodeMataKuliah }}) · Kelas {{ k.kelas }}</option>
+              <optgroup v-for="g in kelompokKelas" :key="g.label" :label="g.label">
+                <option v-for="k in g.kelas" :key="k.id" :value="k.id">{{ k.namaMataKuliah }} ({{ k.kodeMataKuliah }}) · Kelas {{ k.kelas }}</option>
+              </optgroup>
             </select>
           </label>
           <AppButton icon="download" :disabled="!data || !data.tugas.length || mengunduh !== null" @click="unduh()">
             {{ mengunduh === 'semua' ? 'Mengunduh...' : 'Download Semua Tugas (Excel)' }}
+          </AppButton>
+          <AppButton
+            variant="secondary"
+            icon="folder_zip"
+            :disabled="!data || !data.tugas.length || mengunduh !== null"
+            title="Excel laporan + semua file jawaban mahasiswa (gambar, PDF, dokumen) dalam satu ZIP"
+            @click="unduhZip()"
+          >
+            {{ mengunduh === 'zip-semua' ? 'Menyiapkan ZIP...' : 'Excel + File Tugas (ZIP)' }}
           </AppButton>
         </div>
 
@@ -144,7 +185,7 @@ const persen = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
                   <th class="p-2.5 text-center">Terlambat</th>
                   <th class="p-2.5 text-center">Dinilai</th>
                   <th class="p-2.5 text-center whitespace-nowrap">Rata-rata</th>
-                  <th class="p-2.5 text-right">Excel</th>
+                  <th class="p-2.5 text-right">Unduh</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-outline-variant">
@@ -169,7 +210,7 @@ const persen = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
                   <td class="p-2.5 text-center" :class="t.terlambat ? 'text-[#7a5200] font-medium' : 'text-on-surface-variant'">{{ t.terlambat }}</td>
                   <td class="p-2.5 text-center">{{ t.dinilai }}</td>
                   <td class="p-2.5 text-center font-semibold">{{ t.rataNilai ?? '-' }}</td>
-                  <td class="p-2.5 text-right">
+                  <td class="p-2.5 text-right whitespace-nowrap">
                     <button
                       type="button"
                       class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-outline-variant text-label-md text-primary hover:bg-primary-container/40 disabled:opacity-50"
@@ -178,7 +219,17 @@ const persen = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
                       @click="unduh(t.id, t.judul)"
                     >
                       <span class="material-symbols-outlined" style="font-size: 18px">download</span>
-                      {{ mengunduh === t.id ? '...' : 'Download' }}
+                      {{ mengunduh === t.id ? '...' : 'Excel' }}
+                    </button>
+                    <button
+                      type="button"
+                      class="ml-1.5 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-outline-variant text-label-md text-primary hover:bg-primary-container/40 disabled:opacity-50"
+                      :disabled="mengunduh !== null || !t.dikumpulkan"
+                      :title="`Excel + semua file jawaban ${t.judul} (ZIP)`"
+                      @click="unduhZip(t.id, t.judul)"
+                    >
+                      <span class="material-symbols-outlined" style="font-size: 18px">folder_zip</span>
+                      {{ mengunduh === `zip-${t.id}` ? '...' : 'ZIP' }}
                     </button>
                   </td>
                 </tr>
@@ -188,7 +239,9 @@ const persen = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
         </div>
         <p v-if="data && data.tugas.length" class="text-label-sm text-on-surface-variant">
           File Excel "semua tugas" berisi sheet <strong>Rekap Nilai</strong> (mahasiswa × tugas) dan satu sheet detail per tugas: status, waktu kumpul, jawaban, file,
-          nilai & catatan (tugas grup: nama grup & siapa yang mengunggah).
+          nilai & catatan (tugas grup: nama grup & siapa yang mengunggah). File jawaban berupa gambar tampil langsung di kolom File.
+          Untuk file PDF/dokumen/ZIP dan gambar ukuran asli, gunakan <strong>Excel + File Tugas (ZIP)</strong>: berisi Excel yang sama dan semua
+          file jawaban per tugas, dinamai NIM_Nama.
         </p>
       </div>
     </ElearningShell>

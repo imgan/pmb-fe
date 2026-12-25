@@ -21,6 +21,8 @@ const menus = computed(() => [
   { to: '/pendaftaran/dokumen', icon: 'upload_file', label: 'Dokumen Pendaftaran', done: dokumenLengkap(false) },
   { to: '/pendaftaran/dokumen-beasiswa', icon: 'workspace_premium', label: 'Dokumen Beasiswa', done: dokumenLengkap(true) },
   { to: '/pendaftaran/tes-ujian', icon: 'quiz', label: 'Tes Ujian', done: pesertaAuthStore.peserta?.statusUjian === 'lulus' },
+  // Tidak wajib; centang bila password awal (nomor HP) sudah diganti.
+  { to: '/pendaftaran/ganti-password', icon: 'key', label: 'Ganti Password', done: pesertaAuthStore.peserta?.wajibGantiPassword === false },
 ]);
 
 onMounted(() => pesertaAuthStore.loadProgress());

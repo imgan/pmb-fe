@@ -9,10 +9,39 @@ export const downloadBlob = (blob: Blob, filename: string) => {
   URL.revokeObjectURL(url);
 };
 
-/** Opens a blob (e.g. a PDF) inline in a new tab using the browser's native viewer, instead of forcing a download. */
-export const openBlob = (blob: Blob) => {
+/**
+ * Perangkat layar kecil (HP): membuka blob di tab baru sering gagal (tab kosong / diblokir browser),
+ * jadi dideteksi dari lebar layar / pointer kasar supaya PDF bisa langsung diunduh.
+ */
+export const isLayarKecil = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  try {
+    const sempit = window.matchMedia('(max-width: 768px)').matches;
+    // Pointer kasar tanpa pointer halus = HP/tablet sentuh (bukan laptop layar sentuh ber-mouse).
+    const sentuh = window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(pointer: fine)').matches;
+    return sempit || sentuh;
+  } catch {
+    return window.innerWidth <= 768;
+  }
+};
+
+/**
+ * Menampilkan blob (mis. PDF). Di desktop dibuka inline di tab baru (pratinjau native browser);
+ * di HP (layar kecil) langsung diunduh karena blob di tab baru sering gagal dibuka.
+ */
+export const openBlob = (blob: Blob, filename = 'dokumen.pdf') => {
+  if (isLayarKecil()) {
+    downloadBlob(blob, filename);
+    return;
+  }
   const url = URL.createObjectURL(blob);
-  window.open(url, '_blank');
+  const win = window.open(url, '_blank');
+  // Popup diblokir (umum di HP) → fallback ke unduh supaya dokumen tetap bisa diakses.
+  if (!win) {
+    downloadBlob(blob, filename);
+    setTimeout(() => URL.revokeObjectURL(url), 1_000);
+    return;
+  }
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 };
 

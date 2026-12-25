@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import Modal from '@/components/ui/Modal.vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import TextInput from '@/components/ui/TextInput.vue';
 import TextareaInput from '@/components/ui/TextareaInput.vue';
 import FileInput from '@/components/ui/FileInput.vue';
 import CheckboxToggle from '@/components/ui/CheckboxToggle.vue';
+import SelectInput from '@/components/ui/SelectInput.vue';
 import {
   dosenElearningApi,
   youtubeEmbed,
@@ -17,6 +18,7 @@ import {
   type JenisKonten,
   type PesertaKelas,
   type SoalKuis,
+  type SoalAiPayload,
   type TargetKonten,
 } from '@/api/elearning';
 import { extractErrorMessage } from '@/api/http';
@@ -67,6 +69,8 @@ const soalKosong = (): SoalKuis => ({
   pertanyaan: '',
   pilihan: ['', '', '', ''],
   jawabanBenar: null,
+  multiJawaban: false,
+  jawabanBenarList: null,
 });
 const form = reactive({
   judul: '',
@@ -153,6 +157,11 @@ const grupOf = ref<Record<number, number>>({});
 const modeTayang = ref<'langsung' | 'periode'>('langsung');
 // Dideklarasikan sebelum reset(): watch(open) berjalan immediate saat form dibuat dalam keadaan terbuka.
 const errorImpor = ref<{ row: number; message: string }[]>([]);
+const aiTerbuka = ref(false);
+/** Fitur "Buat soal dari materi (AI)" aktif? Diatur admin di Modul Admin → Pengaturan Fitur. */
+const fiturSoalAi = ref(false);
+/** Soal hasil AI menunggu review dosen: hanya yang dicentang yang dimasukkan ke daftar soal kuis. */
+const hasilAi = ref<{ soal: SoalKuis; dipilih: boolean }[]>([]);
 
 const reset = () => {
   Object.assign(form, {
@@ -191,6 +200,8 @@ const reset = () => {
   error.value = null;
   cariPeserta.value = '';
   errorImpor.value = [];
+  aiTerbuka.value = false;
+  hasilAi.value = [];
   modeTayang.value = 'langsung';
 };
 // datetime-local butuh "YYYY-MM-DDTHH:mm" waktu lokal.
@@ -206,6 +217,12 @@ watch(
   async (v) => {
     if (!v) return;
     reset();
+    if (props.jenis === 'KUIS') {
+      dosenElearningApi
+        .fitur()
+        .then((f) => (fiturSoalAi.value = f.soalAi))
+        .catch(() => (fiturSoalAi.value = false));
+    }
     if (!props.kontenId) {
       // Konten baru dari sesi tertentu: isi "Pertemuan ke-" otomatis.
       if (props.pertemuanAwal) form.pertemuanKe = props.pertemuanAwal;
@@ -233,7 +250,9 @@ watch(
         isPublished: k.isPublished,
         isWajib: k.isWajib,
         prasyaratId: k.prasyaratId ?? '',
-        soal: k.soal.length ? k.soal.map((s) => ({ ...s, pilihan: [...s.pilihan] })) : [soalKosong()],
+        soal: k.soal.length
+          ? k.soal.map((s) => ({ ...s, pilihan: [...s.pilihan], multiJawaban: !!s.multiJawaban, jawabanBenarList: s.jawabanBenarList ? [...s.jawabanBenarList] : null }))
+          : [soalKosong()],
       });
       lampiranLama.value = k.lampiranNama;
       videoList.value = [...(k.videoUrls ?? [])];
@@ -309,7 +328,28 @@ const hapusPilihan = (s: SoalKuis, j: number) => {
   s.pilihan.splice(j, 1);
   if (s.jawabanBenar === j) s.jawabanBenar = null;
   else if (s.jawabanBenar !== null && s.jawabanBenar > j) s.jawabanBenar -= 1;
+  if (s.jawabanBenarList) s.jawabanBenarList = s.jawabanBenarList.filter((k) => k !== j).map((k) => (k > j ? k - 1 : k));
 };
+/** Soal multi: kunci = jawabanBenarList; soal satu jawaban: kunci = jawabanBenar. */
+const isBenar = (s: SoalKuis, j: number) => (s.multiJawaban ? (s.jawabanBenarList ?? []).includes(j) : s.jawabanBenar === j);
+const toggleBenar = (s: SoalKuis, j: number) => {
+  if (!s.multiJawaban) {
+    s.jawabanBenar = j;
+    return;
+  }
+  const list = new Set(s.jawabanBenarList ?? []);
+  if (list.has(j)) list.delete(j);
+  else list.add(j);
+  s.jawabanBenarList = [...list].sort((a, b) => a - b);
+};
+/** Ganti jenis soal; kunci yang sudah ditandai dibawa (multi → satu: ambil jawaban benar pertama). */
+const setMulti = (s: SoalKuis, multi: boolean) => {
+  if (multi === !!s.multiJawaban) return;
+  if (multi) s.jawabanBenarList = s.jawabanBenar !== null ? [s.jawabanBenar] : [];
+  else s.jawabanBenar = s.jawabanBenarList?.[0] ?? null;
+  s.multiJawaban = multi;
+};
+const kunciKosong = (s: SoalKuis) => (s.multiJawaban ? !(s.jawabanBenarList ?? []).length : s.jawabanBenar === null);
 const HURUF = 'ABCDEF';
 
 // ---- Import soal dari Excel ----
@@ -329,6 +369,13 @@ const bacaFile = (file: File) =>
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(file);
   });
+const salinSoal = (s: SoalKuis): SoalKuis => ({
+  pertanyaan: s.pertanyaan,
+  pilihan: [...s.pilihan],
+  jawabanBenar: s.jawabanBenar,
+  multiJawaban: !!s.multiJawaban,
+  jawabanBenarList: s.jawabanBenarList ? [...s.jawabanBenarList] : null,
+});
 /** Soal hasil import ditambahkan setelah soal yang ada (soal kosong bawaan form dibuang). */
 const imporSoal = async (e: Event) => {
   const input = e.target as HTMLInputElement;
@@ -342,11 +389,7 @@ const imporSoal = async (e: Event) => {
     const terisi = form.soal.filter((s) => s.pertanyaan.trim() || s.pilihan.some((p) => p.trim()));
     form.soal = [
       ...terisi,
-      ...r.soal.map((s) => ({
-        pertanyaan: s.pertanyaan,
-        pilihan: [...s.pilihan],
-        jawabanBenar: s.jawabanBenar,
-      })),
+      ...r.soal.map(salinSoal),
     ];
     if (!form.soal.length) form.soal = [soalKosong()];
     errorImpor.value = r.errors;
@@ -358,6 +401,89 @@ const imporSoal = async (e: Event) => {
     mengimpor.value = false;
   }
 };
+
+// ---- Buat soal dari materi (AI) ----
+const MAKS_MATERI_MB = 10;
+const fileMateriRef = ref<HTMLInputElement | null>(null);
+const fileMateri = ref<File | null>(null);
+const membuatSoalAi = ref(false);
+// Overlay loading: penghitung detik + teks tahapan yang berganti (perkiraan; server tidak mengirim progres).
+const TAHAP_AI = ['Mengunggah materi...', 'Membaca isi materi...', 'Menyusun pertanyaan...', 'Menyiapkan pilihan jawaban...', 'Memeriksa kunci jawaban...'];
+const detikAi = ref(0);
+let timerAi: ReturnType<typeof setInterval> | null = null;
+const tahapAi = computed(() => TAHAP_AI[Math.min(Math.floor(detikAi.value / 6), TAHAP_AI.length - 1)]);
+watch(membuatSoalAi, (v) => {
+  if (timerAi) clearInterval(timerAi);
+  timerAi = null;
+  detikAi.value = 0;
+  if (v) timerAi = setInterval(() => (detikAi.value += 1), 1000);
+});
+onBeforeUnmount(() => timerAi && clearInterval(timerAi));
+const ai = reactive({
+  jumlahSoal: 10 as number | string,
+  jumlahPilihan: 4 as number | string,
+  jenisJawaban: 'SATU' as SoalAiPayload['jenisJawaban'],
+  tingkat: 'CAMPURAN' as SoalAiPayload['tingkat'],
+  catatan: '',
+});
+const OPSI_PILIHAN = [2, 3, 4, 5, 6].map((n) => ({ value: n, label: `${n} pilihan (A–${HURUF[n - 1]})` }));
+const OPSI_JENIS_JAWABAN = [
+  { value: 'SATU', judul: 'Satu jawaban benar', ket: 'Single answer: tiap soal punya tepat satu jawaban benar.' },
+  { value: 'MULTI', judul: 'Lebih dari satu', ket: 'Multiple answer: mahasiswa harus memilih tepat semua jawaban benar. Min. 3 pilihan.' },
+  { value: 'CAMPURAN', judul: 'Campuran', ket: 'Sebagian soal satu jawaban, sebagian lebih dari satu. Min. 3 pilihan.' },
+] as const;
+const OPSI_TINGKAT = [
+  { value: 'CAMPURAN', label: 'Campuran' },
+  { value: 'MUDAH', label: 'Mudah' },
+  { value: 'SEDANG', label: 'Sedang' },
+  { value: 'SULIT', label: 'Sulit' },
+];
+const pilihMateri = (e: Event) => {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0] ?? null;
+  input.value = '';
+  if (!file) return;
+  if (!/\.(pdf|pptx|docx)$/i.test(file.name)) return toastError('Format file harus PDF, PPTX, atau DOCX');
+  if (file.size > MAKS_MATERI_MB * 1024 * 1024) return toastError(`Ukuran file materi maksimal ${MAKS_MATERI_MB} MB`);
+  fileMateri.value = file;
+};
+const buatSoalAi = async () => {
+  if (!fileMateri.value) return toastError('Pilih file materi terlebih dahulu');
+  const jumlahSoal = Number(ai.jumlahSoal);
+  const jumlahPilihan = Number(ai.jumlahPilihan);
+  if (!Number.isInteger(jumlahSoal) || jumlahSoal < 1 || jumlahSoal > 50) return toastError('Jumlah soal 1–50');
+  if (ai.jenisJawaban !== 'SATU' && jumlahPilihan < 3) return toastError('Soal dengan jawaban benar lebih dari satu butuh minimal 3 pilihan');
+  membuatSoalAi.value = true;
+  try {
+    const r = await dosenElearningApi.soalAi({
+      file: await bacaFile(fileMateri.value),
+      namaFile: fileMateri.value.name,
+      jumlahSoal,
+      jumlahPilihan,
+      jenisJawaban: ai.jenisJawaban,
+      tingkat: ai.tingkat,
+      catatan: ai.catatan.trim() || undefined,
+    });
+    // Masuk daftar review dulu (di bawah hasil sebelumnya), belum ke soal kuis.
+    hasilAi.value = [...hasilAi.value, ...r.soal.map((x) => ({ soal: salinSoal(x), dipilih: true }))];
+    toastSuccess(`${r.message}. Periksa di daftar review, lalu tambahkan ke soal kuis.`);
+  } catch (err) {
+    toastError(extractErrorMessage(err, 'Gagal membuat soal dari materi'));
+  } finally {
+    membuatSoalAi.value = false;
+  }
+};
+const jumlahDipilihAi = computed(() => hasilAi.value.filter((h) => h.dipilih).length);
+const pilihSemuaAi = (v: boolean) => hasilAi.value.forEach((h) => (h.dipilih = v));
+const tambahkanHasilAi = () => {
+  const dipilih = hasilAi.value.filter((h) => h.dipilih).map((h) => salinSoal(h.soal));
+  if (!dipilih.length) return toastError('Centang minimal satu soal untuk ditambahkan');
+  const terisi = form.soal.filter((x) => x.pertanyaan.trim() || x.pilihan.some((p) => p.trim()));
+  form.soal = [...terisi, ...dipilih];
+  hasilAi.value = [];
+  toastSuccess(`${dipilih.length} soal ditambahkan ke daftar soal. Masih bisa disunting sebelum klik Simpan.`);
+};
+const kunciAi = (x: SoalKuis) => (x.multiJawaban ? (x.jawabanBenarList ?? []) : x.jawabanBenar !== null ? [x.jawabanBenar] : []);
 
 const embed = computed(() => (props.jenis === 'VIDEO' ? youtubeEmbed(form.url) : null));
 
@@ -384,8 +510,11 @@ const simpan = async () => {
   }
   if (form.target === 'PILIHAN' && !form.penerima.length) return (error.value = 'Pilih minimal satu mahasiswa penerima');
   if (form.target === 'GRUP' && !Object.keys(grupOf.value).length) return (error.value = 'Masukkan mahasiswa ke grup, atau klik Acak anggota');
+  if (props.jenis === 'KUIS' && hasilAi.value.length) {
+    return (error.value = `Ada ${hasilAi.value.length} soal hasil AI di daftar review yang belum ditambahkan atau dibuang`);
+  }
   if (props.jenis === 'KUIS') {
-    const salah = form.soal.findIndex((s) => !s.pertanyaan.trim() || s.pilihan.some((p) => !p.trim()) || s.jawabanBenar === null);
+    const salah = form.soal.findIndex((s) => !s.pertanyaan.trim() || s.pilihan.some((p) => !p.trim()) || kunciKosong(s));
     if (salah >= 0) return (error.value = `Soal ${salah + 1}: lengkapi pertanyaan, semua pilihan, dan tandai jawaban yang benar`);
   }
   saving.value = true;
@@ -418,7 +547,9 @@ const simpan = async () => {
             ? form.soal.map((s) => ({
                 pertanyaan: s.pertanyaan.trim(),
                 pilihan: s.pilihan.map((p) => p.trim()),
-                jawabanBenar: s.jawabanBenar,
+                jawabanBenar: s.multiJawaban ? (s.jawabanBenarList?.[0] ?? null) : s.jawabanBenar,
+                multiJawaban: !!s.multiJawaban,
+                jawabanBenarList: s.multiJawaban ? (s.jawabanBenarList ?? []) : null,
               }))
             : [],
       },
@@ -731,7 +862,7 @@ const simpan = async () => {
           <div class="flex-1 text-body-sm">
             <p class="font-medium text-on-surface">Import soal dari Excel</p>
             <p class="text-label-sm text-on-surface-variant">
-              Unduh template, isi Pertanyaan, Pilihan A–F, dan Jawaban Benar (huruf), lalu import. Soal ditambahkan ke daftar di bawah.
+              Unduh template, isi Pertanyaan, Pilihan A–F, dan Jawaban Benar (huruf; beberapa jawaban benar dipisah koma, mis. A,C), lalu import. Soal ditambahkan ke daftar di bawah.
             </p>
           </div>
           <div class="flex gap-2">
@@ -740,6 +871,118 @@ const simpan = async () => {
               mengimpor ? 'Membaca...' : 'Import Excel'
             }}</AppButton>
             <input ref="fileSoalRef" type="file" accept=".xlsx" class="hidden" @change="imporSoal" />
+          </div>
+        </div>
+        <!-- Buat soal dari materi (AI) -->
+        <div v-if="!soalTerkunci && fiturSoalAi" class="rounded-lg border border-dashed border-primary/50 bg-primary-container/20 p-3 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="flex-1 text-body-sm">
+              <p class="font-medium text-on-surface flex items-center gap-1">
+                <span class="material-symbols-outlined text-primary" style="font-size: 18px">auto_awesome</span>Buat soal dari materi (AI)
+              </p>
+              <p class="text-label-sm text-on-surface-variant">
+                Unggah materi PDF, PowerPoint (.pptx), atau Word (.docx). AI menyusun soal dari isinya; PDF hasil scan juga bisa dibaca. Soal ditambahkan ke daftar
+                di bawah untuk Anda periksa.
+              </p>
+            </div>
+            <AppButton variant="secondary" :icon="aiTerbuka ? 'expand_less' : 'expand_more'" @click="aiTerbuka = !aiTerbuka">{{
+              aiTerbuka ? 'Tutup' : 'Buat Soal'
+            }}</AppButton>
+          </div>
+          <template v-if="aiTerbuka">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+              <AppButton variant="secondary" icon="upload_file" :disabled="membuatSoalAi" @click="fileMateriRef?.click()">Pilih File Materi</AppButton>
+              <input ref="fileMateriRef" type="file" accept=".pdf,.pptx,.docx" class="hidden" @change="pilihMateri" />
+              <span class="text-body-sm truncate" :class="fileMateri ? 'text-on-surface' : 'text-on-surface-variant'">{{
+                fileMateri ? `${fileMateri.name} (${(fileMateri.size / 1024 / 1024).toFixed(1)} MB)` : `Belum ada file — maks. ${MAKS_MATERI_MB} MB`
+              }}</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <TextInput v-model="ai.jumlahSoal" label="Jumlah soal" type="number" min="1" max="50" hint="1–50 soal" />
+              <SelectInput v-model="ai.jumlahPilihan" label="Jumlah pilihan jawaban" :options="OPSI_PILIHAN" :clearable="false" />
+              <SelectInput v-model="ai.tingkat" label="Tingkat kesulitan" :options="OPSI_TINGKAT" :clearable="false" />
+            </div>
+            <div>
+              <p class="font-medium text-label-md text-on-surface mb-2">Jenis jawaban</p>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <label
+                  v-for="o in OPSI_JENIS_JAWABAN"
+                  :key="o.value"
+                  class="flex items-start gap-2 rounded-lg border p-3 cursor-pointer transition-colors"
+                  :class="ai.jenisJawaban === o.value ? 'border-primary bg-primary-container/40' : 'border-outline-variant hover:bg-surface-container-low'"
+                >
+                  <input v-model="ai.jenisJawaban" type="radio" :value="o.value" class="mt-1 h-4 w-4 accent-primary" />
+                  <span>
+                    <span class="block font-semibold text-body-sm text-on-surface">{{ o.judul }}</span>
+                    <span class="block text-label-sm text-on-surface-variant">{{ o.ket }}</span>
+                  </span>
+                </label>
+              </div>
+            </div>
+            <TextareaInput
+              v-model="ai.catatan"
+              label="Catatan untuk AI (opsional)"
+              :rows="2"
+              placeholder="mis. Fokus pada bab 2 tentang etika komunikasi; gunakan contoh kasus rumah sakit."
+            />
+            <div class="flex items-center gap-3">
+              <AppButton icon="auto_awesome" :disabled="membuatSoalAi || !fileMateri" @click="buatSoalAi">{{
+                membuatSoalAi ? 'AI sedang menyusun soal...' : 'Buat Soal dengan AI'
+              }}</AppButton>
+              <span v-if="membuatSoalAi" class="text-label-sm text-on-surface-variant">Bisa memakan waktu hingga 1–2 menit, jangan tutup form ini.</span>
+            </div>
+          </template>
+
+          <!-- Review hasil AI sebelum masuk ke soal kuis -->
+          <div v-if="hasilAi.length" class="rounded-lg border border-outline-variant bg-surface-container-lowest p-3 space-y-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <p class="font-semibold text-on-surface">Review hasil AI — {{ jumlahDipilihAi }} dari {{ hasilAi.length }} soal dipilih</p>
+              <div class="ml-auto flex gap-3 text-label-md">
+                <button type="button" class="text-primary hover:underline" @click="pilihSemuaAi(true)">Pilih semua</button>
+                <button type="button" class="text-primary hover:underline" @click="pilihSemuaAi(false)">Kosongkan pilihan</button>
+              </div>
+            </div>
+            <p class="text-label-sm text-on-surface-variant">
+              Periksa pertanyaan &amp; kunci jawaban (ditandai hijau). Hilangkan centang pada soal yang tidak dipakai. Soal yang ditambahkan masih bisa disunting di
+              daftar soal.
+            </p>
+            <div class="space-y-2 max-h-[28rem] overflow-y-auto pr-1">
+              <label
+                v-for="(h, i) in hasilAi"
+                :key="i"
+                class="flex gap-3 rounded-lg border p-3 cursor-pointer"
+                :class="h.dipilih ? 'border-primary/60 bg-primary-container/10' : 'border-outline-variant opacity-60'"
+              >
+                <input v-model="h.dipilih" type="checkbox" class="mt-1 h-4 w-4 accent-primary shrink-0" />
+                <span class="flex-1 min-w-0">
+                  <span class="flex flex-wrap items-center gap-2 mb-1">
+                    <span class="font-semibold text-primary text-body-sm">Soal {{ i + 1 }}</span>
+                    <span
+                      class="px-2 py-0.5 rounded-full text-label-sm"
+                      :class="h.soal.multiJawaban ? 'bg-[#eda100]/15 text-[#7a5300]' : 'bg-surface-container text-on-surface-variant'"
+                      >{{ h.soal.multiJawaban ? 'Lebih dari satu jawaban' : 'Satu jawaban' }}</span
+                    >
+                  </span>
+                  <span class="block text-body-sm text-on-surface whitespace-pre-line mb-1.5">{{ h.soal.pertanyaan }}</span>
+                  <span class="block space-y-1">
+                    <span
+                      v-for="(p, j) in h.soal.pilihan"
+                      :key="j"
+                      class="flex items-start gap-2 px-2 py-1 rounded text-body-sm"
+                      :class="kunciAi(h.soal).includes(j) ? 'bg-[#059669]/10 text-[#05603a] font-medium' : 'text-on-surface'"
+                    >
+                      <span class="w-5 font-semibold shrink-0">{{ HURUF[j] }}.</span>
+                      <span class="flex-1">{{ p }}</span>
+                      <span v-if="kunciAi(h.soal).includes(j)" class="material-symbols-outlined shrink-0" style="font-size: 16px" title="Kunci jawaban">check_circle</span>
+                    </span>
+                  </span>
+                </span>
+              </label>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <AppButton icon="playlist_add" :disabled="!jumlahDipilihAi" @click="tambahkanHasilAi">Tambahkan {{ jumlahDipilihAi }} soal ke daftar soal</AppButton>
+              <AppButton variant="secondary" icon="delete" @click="hasilAi = []">Buang semua hasil</AppButton>
+            </div>
           </div>
         </div>
         <div v-if="errorImpor.length" class="px-3 py-2 rounded-md border border-[#eda100]/50 bg-[#eda100]/10 text-body-sm">
@@ -764,23 +1007,37 @@ const simpan = async () => {
               placeholder="Tulis pertanyaan"
               :disabled="soalTerkunci"
             />
-            <p class="mt-3 mb-1 text-label-sm text-on-surface-variant">Pilihan jawaban — klik lingkaran untuk menandai jawaban benar</p>
+            <div class="mt-3 mb-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <p class="text-label-sm text-on-surface-variant">
+                Pilihan jawaban — klik {{ s.multiJawaban ? 'kotak untuk menandai semua jawaban benar' : 'lingkaran untuk menandai jawaban benar' }}
+              </p>
+              <label class="ml-auto inline-flex items-center gap-1.5 text-label-sm" :class="soalTerkunci ? 'opacity-60' : 'cursor-pointer'">
+                <input
+                  type="checkbox"
+                  class="h-4 w-4 accent-primary"
+                  :checked="!!s.multiJawaban"
+                  :disabled="soalTerkunci"
+                  @change="setMulti(s, ($event.target as HTMLInputElement).checked)"
+                />
+                Jawaban benar lebih dari satu
+              </label>
+            </div>
             <div class="space-y-2">
               <div v-for="(_, j) in s.pilihan" :key="j" class="flex items-center gap-2">
                 <input
-                  v-model="s.jawabanBenar"
-                  type="radio"
+                  :type="s.multiJawaban ? 'checkbox' : 'radio'"
                   :name="`benar-${i}`"
-                  :value="j"
+                  :checked="isBenar(s, j)"
                   class="h-4 w-4 accent-[#2e7d5b]"
                   :disabled="soalTerkunci"
                   :title="'Tandai sebagai jawaban benar'"
+                  @change="toggleBenar(s, j)"
                 />
                 <span class="w-5 text-label-md font-semibold text-on-surface-variant">{{ HURUF[j] }}.</span>
                 <input
                   v-model="s.pilihan[j]"
                   class="flex-1 px-3 py-1.5 border rounded-md text-body-sm bg-surface-container-lowest"
-                  :class="s.jawabanBenar === j ? 'border-[#2e7d5b] ring-1 ring-[#2e7d5b]/40' : 'border-outline-variant'"
+                  :class="isBenar(s, j) ? 'border-[#2e7d5b] ring-1 ring-[#2e7d5b]/40' : 'border-outline-variant'"
                   :placeholder="`Pilihan ${HURUF[j]}`"
                   :disabled="soalTerkunci"
                 />
@@ -977,4 +1234,54 @@ const simpan = async () => {
       <AppButton icon="save" :disabled="saving || loading" @click="simpan">{{ saving ? 'Menyimpan...' : 'Simpan' }}</AppButton>
     </template>
   </Modal>
+
+  <!-- Layar digelapkan selama AI menyusun soal: menahan klik ke elemen lain sampai proses selesai. -->
+  <Teleport to="body">
+    <Transition
+      enter-active-class="transition-opacity duration-200"
+      leave-active-class="transition-opacity duration-200"
+      enter-from-class="opacity-0"
+      leave-to-class="opacity-0"
+    >
+      <div
+        v-if="membuatSoalAi"
+        class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 cursor-wait"
+        role="alertdialog"
+        aria-modal="true"
+        aria-live="polite"
+        aria-label="AI sedang menyusun soal"
+        @click.stop
+        @wheel.prevent
+        @touchmove.prevent
+      >
+        <div class="w-full max-w-sm rounded-2xl bg-surface-container-lowest p-6 text-center shadow-2xl">
+          <div class="relative mx-auto mb-5 h-20 w-20">
+            <span class="absolute inset-0 rounded-full border-4 border-primary/15" />
+            <span class="absolute inset-0 rounded-full border-4 border-transparent border-t-primary border-r-primary animate-spin" />
+            <span class="absolute inset-3 rounded-full bg-primary-container/60 animate-pulse" />
+            <span class="material-symbols-outlined absolute inset-0 flex items-center justify-center text-primary" style="font-size: 32px">auto_awesome</span>
+          </div>
+          <p class="font-semibold text-title-sm text-on-surface">AI sedang menyusun soal</p>
+          <p class="mt-1 min-h-[1.25rem] text-body-sm text-on-surface-variant">{{ tahapAi }}</p>
+          <div class="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-surface-container">
+            <div class="h-full w-1/3 rounded-full bg-primary animate-[kontenFormGeserBar_1.4s_ease-in-out_infinite]" />
+          </div>
+          <p class="mt-3 text-label-sm text-on-surface-variant">
+            {{ detikAi }} detik · biasanya 10–60 detik. Jangan tutup atau muat ulang halaman ini.
+          </p>
+        </div>
+      </div>
+    </Transition>
+  </Teleport>
 </template>
+
+<style>
+@keyframes kontenFormGeserBar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+</style>

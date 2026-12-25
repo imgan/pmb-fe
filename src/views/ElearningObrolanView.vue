@@ -5,6 +5,10 @@ import PageHeader from '@/components/layout/PageHeader.vue';
 import ElearningShell from '@/components/elearning/ElearningShell.vue';
 import Modal from '@/components/ui/Modal.vue';
 import MataKuliahIlustrasi from '@/components/elearning/MataKuliahIlustrasi.vue';
+import MedaliBadgeBaris from '@/components/medali/MedaliBadgeBaris.vue';
+import EmojiPicker from '@/components/ui/EmojiPicker.vue';
+import { sisipkanDiKursor } from '@/utils/emoji';
+import type { BadgeMedali } from '@/api/medali';
 import ObrolanLampiran from '@/components/elearning/ObrolanLampiran.vue';
 import { obrolanApi, type KontakObrolan, type ObrolanRingkas, type PesanObrolan } from '@/api/elearningSosial';
 import { extractErrorMessage } from '@/api/http';
@@ -40,12 +44,55 @@ const inputPesan = ref<HTMLTextAreaElement | null>(null);
 const inputFile = ref<HTMLInputElement | null>(null);
 // Lampiran yang akan dikirim bersama pesan berikutnya.
 const lampiran = ref<{ dataUrl: string; nama: string; tipe: string; ukuran: number } | null>(null);
+// Pesan yang sedang dibalas (kutipan di atas kotak ketik) & pesan yang sedang disorot setelah lompat dari kutipan.
+const balasKe = ref<PesanObrolan | null>(null);
+const sorot = ref<number | null>(null);
+const mulaiBalas = (p: PesanObrolan) => {
+  balasKe.value = p;
+  inputPesan.value?.focus();
+};
+let timerSorot: ReturnType<typeof setTimeout> | undefined;
+const lompatKe = (id: number) => {
+  const el = document.getElementById(`pesan-${id}`);
+  if (!el) return toastError('Pesan yang dibalas belum dimuat — klik "Muat pesan sebelumnya"');
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  sorot.value = id;
+  clearTimeout(timerSorot);
+  timerSorot = setTimeout(() => (sorot.value = null), 1500);
+};
+
+// ---- Foto profil (avatar): kunci 'M12' / 'D3' → data URL; null = sudah dicek, tidak punya foto (pakai inisial) ----
+const foto = ref<Record<string, string | null>>({});
+const fotoDari = (tipe: string | undefined, id: number | undefined) => (tipe && id ? (foto.value[`${tipe}${id}`] ?? null) : null);
+const muatFoto = async (kunci: string[]) => {
+  const baru = [...new Set(kunci)].filter((k) => !(k in foto.value));
+  if (!baru.length) return;
+  baru.forEach((k) => (foto.value[k] = null));
+  try {
+    const hasil = await api.foto(baru);
+    Object.entries(hasil).forEach(([k, v]) => (foto.value[k] = v));
+  } catch {
+    baru.forEach((k) => delete foto.value[k]); // coba lagi lain kali
+  }
+  // Badge medali mahasiswa (samping nama pengirim) — dimuat sekali per orang bersama fotonya.
+  const mhs = baru.filter((k) => k.startsWith('M'));
+  if (mhs.length) {
+    try {
+      Object.assign(medali.value, await api.medali(mhs));
+    } catch {
+      /* badge opsional */
+    }
+  }
+};
+const medali = ref<Record<string, BadgeMedali[]>>({});
+const muatFotoPesan = (list: PesanObrolan[]) => muatFoto(list.filter((p) => !p.saya && p.pengirim.id).map((p) => `${p.pengirim.tipe}${p.pengirim.id}`));
 
 const muatDaftar = async () => {
   try {
     const hasil = await api.list();
     // Obrolan yang sedang dibuka: tidak ada "belum dibaca".
     daftar.value = hasil.obrolan.map((o) => (o.id === aktifId.value ? { ...o, belumDibaca: 0 } : o));
+    muatFoto(hasil.obrolan.filter((o) => o.lawan).map((o) => `${o.lawan!.tipe}${o.lawan!.id}`));
     errorDaftar.value = null;
   } catch (err) {
     errorDaftar.value = extractErrorMessage(err, 'Gagal memuat obrolan');
@@ -77,11 +124,13 @@ const pilih = async (id: number) => {
   router.replace({ query: { ...route.query, obrolan: String(id) } });
   pesan.value = [];
   lampiran.value = null;
+  balasKe.value = null;
   loadingPesan.value = true;
   try {
     const hasil = await api.pesan(id);
     if (aktifId.value !== id) return;
     pesan.value = hasil.pesan;
+    muatFotoPesan(hasil.pesan);
     adaLebihLama.value = hasil.adaLebihLama;
     const o = daftar.value.find((x) => x.id === id);
     if (o) o.belumDibaca = 0;
@@ -106,6 +155,7 @@ const muatLebihLama = async () => {
   try {
     const hasil = await api.pesan(aktifId.value, { sebelum: pesan.value[0]!.id });
     pesan.value = [...hasil.pesan, ...pesan.value];
+    muatFotoPesan(hasil.pesan);
     adaLebihLama.value = hasil.pesan.length === 100;
     await nextTick();
     if (el) el.scrollTop = el.scrollHeight - tinggiAwal; // posisi baca tidak melompat
@@ -120,6 +170,11 @@ const tandaiDitarik = (p: PesanObrolan) => {
   p.ditarik = true;
   p.isi = '';
   p.lampiran = null;
+  // Kutipan di balasan-balasannya ikut berubah jadi "Pesan ini telah ditarik".
+  pesan.value.forEach((x) => {
+    if (x.balas?.id === p.id) x.balas = { ...x.balas, ditarik: true, isi: '', lampiranNama: null };
+  });
+  if (balasKe.value?.id === p.id) balasKe.value = null;
 };
 
 /** Tarik pesan milik sendiri (tombol ×): isi & lampiran dihapus untuk semua anggota. */
@@ -152,6 +207,7 @@ const ambilBaru = async () => {
     const ditarik = new Set(hasil.ditarik ?? []);
     if (ditarik.size) pesan.value.forEach((p) => ditarik.has(p.id) && tandaiDitarik(p));
     if (!hasil.pesan.length) return;
+    muatFotoPesan(hasil.pesan);
     const ada = new Set(pesan.value.map((p) => p.id));
     const bawah = dekatBawah();
     pesan.value = [...pesan.value, ...hasil.pesan.filter((p) => !ada.has(p.id))];
@@ -187,9 +243,14 @@ const kirim = async () => {
   mengirim.value = true;
   try {
     const lamp = lampiran.value;
-    await api.kirim(aktifId.value, { isi: isi || null, ...(lamp ? { lampiran: lamp.dataUrl, lampiranNama: lamp.nama } : {}) });
+    await api.kirim(aktifId.value, {
+      isi: isi || null,
+      ...(lamp ? { lampiran: lamp.dataUrl, lampiranNama: lamp.nama } : {}),
+      ...(balasKe.value ? { balasId: balasKe.value.id } : {}),
+    });
     draf.value = '';
     lampiran.value = null;
+    balasKe.value = null;
     if (inputPesan.value) inputPesan.value.style.height = 'auto';
     await ambilBaru();
     keBawah(true);
@@ -206,6 +267,11 @@ const kirim = async () => {
   }
 };
 const saatTombol = (e: KeyboardEvent) => {
+  // Esc = batal membalas.
+  if (e.key === 'Escape' && balasKe.value) {
+    balasKe.value = null;
+    return;
+  }
   // Enter = kirim, Shift+Enter = baris baru.
   if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
     e.preventDefault();
@@ -245,6 +311,7 @@ const bukaKontak = async () => {
   loadingKontak.value = true;
   try {
     kontak.value = await api.kontak();
+    muatFoto(kontak.value.map((k) => `${k.tipe}${k.id}`));
   } catch (err) {
     toastError(extractErrorMessage(err, 'Gagal memuat kontak'));
   } finally {
@@ -255,6 +322,7 @@ const kontakTampil = computed(() => {
   const q = cariKontak.value.trim().toLowerCase();
   return q ? kontak.value.filter((k) => k.nama.toLowerCase().includes(q) || k.nomor.toLowerCase().includes(q)) : kontak.value;
 });
+const kontakAdmin = computed(() => kontakTampil.value.filter((k) => k.tipe === 'A'));
 const kontakDosen = computed(() => kontakTampil.value.filter((k) => k.tipe === 'D'));
 const kontakMahasiswa = computed(() => kontakTampil.value.filter((k) => k.tipe === 'M'));
 const mulaiChat = async (k: KontakObrolan) => {
@@ -289,11 +357,14 @@ const labelTanggal = (w: string) => {
 };
 const waktuDaftar = (w: string) =>
   new Date(w).toDateString() === new Date().toDateString() ? jam(w) : new Date(w).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
-const kunciPengirim = (p: PesanObrolan) => `${p.pengirim.tipe}${p.pengirim.nomor}`;
+const kunciPengirim = (p: PesanObrolan) => `${p.pengirim.tipe}${p.pengirim.id}`;
+/** Warna nama & avatar: dosen cokelat, admin ungu, mahasiswa sesuai NIM. */
+const warnaPengirim = (p: PesanObrolan) => (p.pengirim.tipe === 'D' ? '#8a6d2b' : p.pengirim.tipe === 'A' ? '#6d4bd1' : warna(p.pengirim.nomor ?? String(p.pengirim.id)));
 /** Di grup: tampilkan nama pengirim bila berbeda dari pesan sebelumnya (atau ganti hari). */
 const tampilNama = (i: number) => {
   const p = pesan.value[i]!;
-  if (aktif.value?.jenis !== 'KELAS' || p.saya) return false;
+  // Grup: semua pengirim lain; chat pribadi: hanya admin yang ikut nimbrung (lawan bicara sudah jelas dari header).
+  if (p.saya || (aktif.value?.jenis !== 'KELAS' && p.pengirim.tipe !== 'A')) return false;
   const s = pesan.value[i - 1];
   return !s || kunciPengirim(s) !== kunciPengirim(p) || tanggalKey(s.waktu) !== tanggalKey(p.waktu);
 };
@@ -377,7 +448,13 @@ const subjudul =
                 class="relative w-11 h-11 shrink-0 rounded-full flex items-center justify-center text-white font-bold"
                 :style="{ background: warna(o.keterangan) }"
               >
-                {{ inisial(o.nama) }}
+                <img
+                  v-if="fotoDari(o.lawan?.tipe, o.lawan?.id)"
+                  :src="fotoDari(o.lawan?.tipe, o.lawan?.id)!"
+                  :alt="o.nama"
+                  class="absolute inset-0 w-full h-full rounded-full object-cover bg-surface-container"
+                />
+                <template v-else>{{ inisial(o.nama) }}</template>
                 <span
                   v-if="o.lawan?.tipe === 'D'"
                   class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-primary text-on-primary flex items-center justify-center ring-2 ring-surface-container-lowest"
@@ -385,10 +462,20 @@ const subjudul =
                 >
                   <span class="material-symbols-outlined" style="font-size: 11px">school</span>
                 </span>
+                <span
+                  v-else-if="o.lawan?.tipe === 'A'"
+                  class="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#6d4bd1] text-white flex items-center justify-center ring-2 ring-surface-container-lowest"
+                  title="Admin kampus"
+                >
+                  <span class="material-symbols-outlined" style="font-size: 11px">verified</span>
+                </span>
               </span>
               <span class="min-w-0 flex-1">
                 <span class="flex items-baseline gap-2">
-                  <span class="font-semibold text-on-surface truncate flex-1">{{ o.nama }}</span>
+                  <span class="min-w-0 flex-1 flex items-center gap-1">
+                    <span class="font-semibold text-on-surface truncate">{{ o.nama }}</span>
+                    <MedaliBadgeBaris v-if="o.lawan?.tipe === 'M'" :medali="medali[`M${o.lawan.id}`]" :maks="3" :ukuran="14" class="shrink-0" />
+                  </span>
                   <span v-if="o.terakhir" class="text-[11px] shrink-0" :class="o.belumDibaca ? 'text-primary font-semibold' : 'text-on-surface-variant'">
                     {{ waktuDaftar(o.terakhir.waktu) }}
                   </span>
@@ -431,20 +518,31 @@ const subjudul =
               <MataKuliahIlustrasi v-if="aktif.jenis === 'KELAS'" :nama="aktif.nama" :kode="aktif.kodeMataKuliah" :ikon="aktif.ikon" ukuran="sm" />
               <span
                 v-else
-                class="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-white font-bold"
+                class="w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-white font-bold overflow-hidden"
                 :style="{ background: warna(aktif.keterangan) }"
               >
-                {{ inisial(aktif.nama) }}
+                <img
+                  v-if="fotoDari(aktif.lawan?.tipe, aktif.lawan?.id)"
+                  :src="fotoDari(aktif.lawan?.tipe, aktif.lawan?.id)!"
+                  :alt="aktif.nama"
+                  class="w-full h-full object-cover bg-surface-container"
+                />
+                <template v-else>{{ inisial(aktif.nama) }}</template>
               </span>
               <div class="min-w-0">
-                <p class="font-semibold text-on-surface truncate">{{ aktif.nama }}</p>
+                <p class="flex items-center gap-1.5 min-w-0">
+                  <span class="font-semibold text-on-surface truncate">{{ aktif.nama }}</span>
+                  <MedaliBadgeBaris v-if="aktif.lawan?.tipe === 'M'" :medali="medali[`M${aktif.lawan.id}`]" :maks="5" :ukuran="18" class="shrink-0" />
+                </p>
                 <p class="text-label-sm text-on-surface-variant truncate">
                   {{
                     aktif.jenis === 'KELAS'
                       ? `Grup kelas · ${aktif.keterangan}`
-                      : aktif.lawan?.tipe === 'D'
-                        ? `Dosen · NIDN ${aktif.keterangan}`
-                        : `NIM ${aktif.keterangan}`
+                      : aktif.lawan?.tipe === 'A'
+                        ? 'Admin kampus · chat dari LMS'
+                        : aktif.lawan?.tipe === 'D'
+                          ? `Dosen · NIDN ${aktif.keterangan}`
+                          : `NIM ${aktif.keterangan}`
                   }}
                 </p>
               </div>
@@ -463,43 +561,86 @@ const subjudul =
                   <div v-if="i === 0 || tanggalKey(pesan[i - 1]!.waktu) !== tanggalKey(p.waktu)" class="flex justify-center py-2">
                     <span class="px-3 py-0.5 rounded-full bg-surface-container text-label-sm text-on-surface-variant">{{ labelTanggal(p.waktu) }}</span>
                   </div>
-                  <div class="group flex items-end gap-2" :class="p.saya ? 'justify-end' : 'justify-start'">
-                    <button
-                      v-if="p.saya && !p.ditarik"
-                      type="button"
-                      class="self-center w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-on-surface-variant hover:text-error hover:bg-error-container transition md:opacity-0 md:group-hover:opacity-100 focus:opacity-100"
-                      title="Tarik pesan"
-                      aria-label="Tarik pesan"
-                      @click="tarikPesan(p)"
-                    >
-                      <span class="material-symbols-outlined" style="font-size: 16px">close</span>
-                    </button>
+                  <div
+                    :id="`pesan-${p.id}`"
+                    class="group flex items-end gap-2 rounded-xl transition-colors duration-700"
+                    :class="[p.saya ? 'justify-end' : 'justify-start', sorot === p.id ? 'bg-primary-container/60' : '']"
+                  >
+                    <template v-if="p.saya && !p.ditarik">
+                      <button
+                        type="button"
+                        class="self-center w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container transition md:opacity-0 md:group-hover:opacity-100 focus:opacity-100"
+                        title="Balas"
+                        aria-label="Balas pesan"
+                        @click="mulaiBalas(p)"
+                      >
+                        <span class="material-symbols-outlined" style="font-size: 16px">reply</span>
+                      </button>
+                      <button
+                        type="button"
+                        class="self-center w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-on-surface-variant hover:text-error hover:bg-error-container transition md:opacity-0 md:group-hover:opacity-100 focus:opacity-100"
+                        title="Tarik pesan"
+                        aria-label="Tarik pesan"
+                        @click="tarikPesan(p)"
+                      >
+                        <span class="material-symbols-outlined" style="font-size: 16px">close</span>
+                      </button>
+                    </template>
                     <span
-                      v-if="aktif.jenis === 'KELAS' && !p.saya"
-                      class="w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-white text-[10px] font-bold"
+                      v-if="(aktif.jenis === 'KELAS' || p.pengirim.tipe === 'A') && !p.saya"
+                      class="w-10 h-10 self-start shrink-0 rounded-full flex items-center justify-center text-white text-label-sm font-bold overflow-hidden"
                       :class="tampilNama(i) ? '' : 'invisible'"
-                      :style="{ background: p.pengirim.tipe === 'D' ? '#8a6d2b' : warna(p.pengirim.nomor) }"
+                      :style="{ background: warnaPengirim(p) }"
                     >
-                      {{ inisial(p.pengirim.nama) }}
+                      <img
+                        v-if="fotoDari(p.pengirim.tipe, p.pengirim.id)"
+                        :src="fotoDari(p.pengirim.tipe, p.pengirim.id)!"
+                        :alt="p.pengirim.nama"
+                        class="w-full h-full object-cover bg-surface-container"
+                      />
+                      <template v-else>{{ inisial(p.pengirim.nama) }}</template>
                     </span>
                     <div
                       class="max-w-[75%] rounded-2xl px-3 py-1.5 shadow-sm"
                       :class="
                         p.saya
                           ? 'bg-primary text-on-primary rounded-br-md'
-                          : p.pengirim.tipe === 'D'
-                            ? 'bg-[#fdf6e3] text-on-surface border border-[#e9c97a] rounded-bl-md'
-                            : 'bg-surface-container-lowest text-on-surface border border-outline-variant/60 rounded-bl-md'
+                          : p.pengirim.tipe === 'A'
+                            ? 'bg-[#f3eefe] text-on-surface border border-[#b9a3f0] rounded-bl-md'
+                            : p.pengirim.tipe === 'D'
+                              ? 'bg-[#fdf6e3] text-on-surface border border-[#e9c97a] rounded-bl-md'
+                              : 'bg-surface-container-lowest text-on-surface border border-outline-variant/60 rounded-bl-md'
                       "
                     >
                       <p
                         v-if="tampilNama(i)"
                         class="text-label-sm font-semibold mb-0.5 flex items-center gap-1"
-                        :style="{ color: p.pengirim.tipe === 'D' ? '#8a6d2b' : warna(p.pengirim.nomor) }"
+                        :style="{ color: warnaPengirim(p) }"
                       >
                         {{ p.pengirim.nama }}
+                        <MedaliBadgeBaris v-if="p.pengirim.tipe === 'M'" :medali="medali[`M${p.pengirim.id}`]" :maks="5" :ukuran="16" />
                         <span v-if="p.pengirim.tipe === 'D'" class="px-1.5 rounded bg-[#8a6d2b] text-white text-[10px] font-medium">Dosen</span>
+                        <span v-if="p.pengirim.tipe === 'A'" class="inline-flex items-center gap-0.5 px-1.5 rounded bg-[#6d4bd1] text-white text-[10px] font-medium">
+                          <span class="material-symbols-outlined" style="font-size: 11px">verified</span>{{ p.pengirim.label || 'Admin' }}
+                        </span>
                       </p>
+                      <!-- Kutipan pesan yang dibalas: klik = lompat ke pesan aslinya -->
+                      <button
+                        v-if="p.balas && !p.ditarik"
+                        type="button"
+                        class="block w-full text-left mb-1 mt-0.5 rounded-lg border-l-4 px-2 py-1 text-label-sm"
+                        :class="p.saya ? 'bg-black/15 border-white/70' : 'bg-surface-container border-primary'"
+                        :title="'Lihat pesan yang dibalas'"
+                        @click="lompatKe(p.balas.id)"
+                      >
+                        <span class="block font-semibold truncate" :class="p.saya ? 'text-on-primary' : 'text-primary'">
+                          {{ p.balas.saya ? 'Anda' : p.balas.nama }}
+                        </span>
+                        <span class="block line-clamp-2 break-words" :class="p.saya ? 'text-on-primary/85' : 'text-on-surface-variant'">
+                          <template v-if="p.balas.ditarik"><i>Pesan ini telah ditarik</i></template>
+                          <template v-else>{{ p.balas.isi || (p.balas.lampiranNama ? `📎 ${p.balas.lampiranNama}` : '') }}</template>
+                        </span>
+                      </button>
                       <p v-if="p.ditarik" class="text-body-sm italic flex items-center gap-1" :class="p.saya ? 'text-on-primary/80' : 'text-on-surface-variant'">
                         <span class="material-symbols-outlined" style="font-size: 16px">block</span>
                         {{ p.saya ? 'Anda menarik pesan ini' : 'Pesan ini telah ditarik' }}
@@ -508,13 +649,36 @@ const subjudul =
                       <p v-if="p.isi" class="text-body-sm whitespace-pre-wrap break-words">{{ p.isi }}</p>
                       <p class="text-[10px] text-right mt-0.5" :class="p.saya ? 'text-on-primary/75' : 'text-on-surface-variant'">{{ jam(p.waktu) }}</p>
                     </div>
+                    <button
+                      v-if="!p.saya && !p.ditarik"
+                      type="button"
+                      class="self-center w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container transition md:opacity-0 md:group-hover:opacity-100 focus:opacity-100"
+                      title="Balas"
+                      aria-label="Balas pesan"
+                      @click="mulaiBalas(p)"
+                    >
+                      <span class="material-symbols-outlined" style="font-size: 16px">reply</span>
+                    </button>
                   </div>
                 </template>
               </template>
             </div>
 
+            <!-- Sedang membalas pesan -->
+            <div v-if="balasKe" class="flex items-center gap-3 px-3 pt-2 border-t border-outline-variant">
+              <span class="material-symbols-outlined text-primary" style="font-size: 20px">reply</span>
+              <span class="min-w-0 flex-1 rounded-lg border-l-4 border-primary bg-surface-container px-2 py-1">
+                <span class="block text-label-sm font-semibold text-primary truncate">Membalas {{ balasKe.saya ? 'diri sendiri' : balasKe.pengirim.nama }}</span>
+                <span class="block text-label-sm text-on-surface-variant truncate">{{
+                  balasKe.isi || (balasKe.lampiran ? `📎 ${balasKe.lampiran.nama}` : '')
+                }}</span>
+              </span>
+              <button type="button" class="text-on-surface-variant hover:text-error" title="Batal membalas" @click="balasKe = null">
+                <span class="material-symbols-outlined">close</span>
+              </button>
+            </div>
             <!-- Lampiran yang akan dikirim -->
-            <div v-if="lampiran" class="flex items-center gap-3 px-3 pt-2 border-t border-outline-variant">
+            <div v-if="lampiran" class="flex items-center gap-3 px-3 pt-2" :class="balasKe ? '' : 'border-t border-outline-variant'">
               <img v-if="lampiran.tipe.startsWith('image/')" :src="lampiran.dataUrl" alt="" class="w-12 h-12 rounded-md object-cover" />
               <span v-else class="w-12 h-12 rounded-md bg-surface-container flex items-center justify-center">
                 <span class="material-symbols-outlined text-on-surface-variant">attach_file</span>
@@ -527,7 +691,7 @@ const subjudul =
                 <span class="material-symbols-outlined">close</span>
               </button>
             </div>
-            <form class="flex items-end gap-2 p-3" :class="lampiran ? '' : 'border-t border-outline-variant'" @submit.prevent="kirim">
+            <form class="flex items-end gap-2 p-3" :class="lampiran || balasKe ? '' : 'border-t border-outline-variant'" @submit.prevent="kirim">
               <input ref="inputFile" type="file" class="hidden" :accept="EKSTENSI_LAMPIRAN.map((x) => `.${x}`).join(',')" @change="pilihFile" />
               <button
                 type="button"
@@ -537,6 +701,7 @@ const subjudul =
               >
                 <span class="material-symbols-outlined" style="font-size: 22px">attach_file</span>
               </button>
+              <EmojiPicker @pilih="(e) => (draf = sisipkanDiKursor(inputPesan, draf, e))" />
               <textarea
                 ref="inputPesan"
                 v-model="draf"
@@ -573,6 +738,7 @@ const subjudul =
         </p>
         <template
           v-for="grup in [
+            { label: 'Admin kampus', list: kontakAdmin },
             { label: 'Dosen', list: kontakDosen },
             { label: portal === 'dosen' ? 'Mahasiswa' : 'Teman sekelas', list: kontakMahasiswa },
           ]"
@@ -590,15 +756,17 @@ const subjudul =
               @click="mulaiChat(k)"
             >
               <span
-                class="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-white text-label-sm font-bold"
-                :style="{ background: k.tipe === 'D' ? '#8a6d2b' : warna(k.nomor) }"
+                class="w-9 h-9 shrink-0 rounded-full flex items-center justify-center text-white text-label-sm font-bold overflow-hidden"
+                :style="{ background: k.tipe === 'D' ? '#8a6d2b' : k.tipe === 'A' ? '#6d4bd1' : warna(k.nomor) }"
               >
-                {{ inisial(k.nama) }}
+                <img v-if="fotoDari(k.tipe, k.id)" :src="fotoDari(k.tipe, k.id)!" :alt="k.nama" class="w-full h-full object-cover bg-surface-container" />
+                <template v-else>{{ inisial(k.nama) }}</template>
               </span>
               <span class="min-w-0">
                 <span class="block font-medium text-on-surface truncate">{{ k.nama }}</span>
                 <span class="block text-label-sm text-on-surface-variant truncate" :title="k.keterangan">
-                  {{ k.tipe === 'D' ? 'NIDN' : 'NIM' }} {{ k.nomor }} · {{ k.keterangan }}
+                  <template v-if="k.tipe === 'A'">Admin kampus · {{ k.keterangan }}</template>
+                  <template v-else>{{ k.tipe === 'D' ? 'NIDN' : 'NIM' }} {{ k.nomor }} · {{ k.keterangan }}</template>
                 </span>
               </span>
             </button>

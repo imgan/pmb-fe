@@ -3,6 +3,10 @@ import { ref } from 'vue';
 import { dosenElearningApi, mahasiswaElearningApi, sampulKonten, type JenisKonten, type KomentarKonten, type KontenMahasiswa, type KontenRingkas } from '@/api/elearning';
 import { extractErrorMessage } from '@/api/http';
 import { formatDateTime } from '@/utils/format';
+import MedaliBadgeBaris from '@/components/medali/MedaliBadgeBaris.vue';
+import TeksTautan from '@/components/ui/TeksTautan.vue';
+import EmojiPicker from '@/components/ui/EmojiPicker.vue';
+import { sisipkanDiKursor } from '@/utils/emoji';
 import { confirmAction, toastError, toastSuccess } from '@/utils/swal';
 
 /**
@@ -68,6 +72,7 @@ const jumlahKomentar = ref(props.konten.interaksi?.komentar ?? 0);
 const komentarTerbuka = ref(false);
 const komentar = ref<KomentarKonten[] | null>(null);
 const teks = ref('');
+const inputKomentar = ref<HTMLInputElement | null>(null);
 const mengirim = ref(false);
 const bukaKomentar = async () => {
   komentarTerbuka.value = !komentarTerbuka.value;
@@ -124,10 +129,15 @@ const thumb = sampulKonten(props.konten);
     <div class="p-5">
       <!-- Kepala: pelaku & konteks -->
       <div class="flex items-start gap-3">
-        <span class="w-11 h-11 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-semibold shrink-0">{{ inisial(konten.namaDosen) }}</span>
+        <img v-if="konten.fotoDosen" :src="konten.fotoDosen" :alt="konten.namaDosen ?? 'Dosen'" class="w-11 h-11 rounded-full object-cover shrink-0 bg-surface-container" />
+        <span v-else class="w-11 h-11 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-semibold shrink-0">{{ inisial(konten.namaDosen) }}</span>
         <div class="min-w-0 text-body-sm">
           <p class="text-on-surface-variant">
-            <span class="font-semibold text-on-surface">{{ konten.namaDosen ?? 'Dosen' }}</span> {{ AKSI[konten.jenis].teks }}
+            <!-- Nama panjang dipotong di belakang ("…"); nama lengkap di tooltip. -->
+            <span class="font-semibold text-on-surface inline-block max-w-[14rem] truncate align-bottom" :title="konten.namaDosen ?? 'Dosen'">{{
+              konten.namaDosen ?? 'Dosen'
+            }}</span>
+            {{ AKSI[konten.jenis].teks }}
             <template v-if="konten.pertemuanKe">
               <span class="material-symbols-outlined align-middle" style="font-size: 16px">chevron_right</span>
               <span class="text-primary font-medium">Sesi ke {{ konten.pertemuanKe }}</span>
@@ -183,13 +193,15 @@ const thumb = sampulKonten(props.konten);
     <div v-if="komentarTerbuka && komentar" class="px-5 space-y-3 pb-1">
       <p v-if="!komentar.length" class="text-label-sm text-on-surface-variant">Belum ada komentar.</p>
       <div v-for="k in komentar" :key="k.id" class="flex gap-2.5 group">
-        <span class="w-8 h-8 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center text-label-md font-semibold shrink-0">{{ inisial(k.nama) }}</span>
+        <img v-if="k.foto" :src="k.foto" :alt="k.nama" class="w-11 h-11 rounded-full object-cover shrink-0 bg-surface-container" />
+        <span v-else class="w-11 h-11 rounded-full bg-surface-container text-on-surface-variant flex items-center justify-center text-label-md font-semibold shrink-0">{{ inisial(k.nama) }}</span>
         <div class="min-w-0 flex-1 rounded-lg bg-surface-container-low px-3 py-2">
           <p class="text-label-sm">
-            <span class="font-semibold text-on-surface">{{ k.nama }}</span>
+            <span class="font-semibold text-on-surface inline-block max-w-[14rem] truncate align-bottom" :title="k.nama">{{ k.nama }}</span>
+            <MedaliBadgeBaris :medali="k.medali" :maks="5" :ukuran="16" class="ml-1" />
             <span class="text-on-surface-variant"> · {{ k.peran === 'DOSEN' ? 'Dosen' : 'Mahasiswa' }} · {{ relatif(k.createdAt) }}</span>
           </p>
-          <p class="text-body-sm text-on-surface whitespace-pre-line">{{ k.isi }}</p>
+          <p class="text-body-sm text-on-surface whitespace-pre-line break-words"><TeksTautan :teks="k.isi" /></p>
         </div>
         <button v-if="bolehHapus(k)" type="button" class="opacity-0 group-hover:opacity-100 focus:opacity-100 text-on-surface-variant hover:text-error self-center" title="Hapus komentar" @click="hapus(k)">
           <span class="material-symbols-outlined" style="font-size: 18px">delete</span>
@@ -198,7 +210,9 @@ const thumb = sampulKonten(props.konten);
     </div>
     <form class="px-5 pb-4 pt-2 flex items-center gap-2" @submit.prevent="kirim">
       <span class="w-8 h-8 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center text-label-md font-semibold shrink-0">{{ inisial(inisialSaya ?? konten.namaDosen) }}</span>
+      <EmojiPicker :ukuran-tombol="36" @pilih="(e) => (teks = sisipkanDiKursor(inputKomentar, teks, e))" />
       <input
+        ref="inputKomentar"
         v-model="teks"
         maxlength="2000"
         class="flex-1 px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-low text-body-sm focus:outline-none focus:border-primary"

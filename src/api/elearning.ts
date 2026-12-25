@@ -1,3 +1,4 @@
+import type { BadgeMedali } from './medali';
 import { dosenHttp } from './dosenHttp';
 import { mahasiswaHttp } from './mahasiswaHttp';
 import type { ApiResponse } from '@/types/common';
@@ -38,6 +39,17 @@ export interface ElearningKelas {
   pertemuan?: number;
   tugasBelumDinilai?: number;
   kontenTerakhir?: string | null;
+  tahunAjaranId?: number | null;
+  /** Label tahun ajaran kelas, mis. "2026/2027 GANJIL". */
+  tahunAjaran?: string | null;
+  tahunAjaranAktif?: boolean;
+}
+
+/** Riwayat Kelas dosen: kelas semester lampau per tahun ajaran. */
+export interface RiwayatKelasPeriode {
+  id: number;
+  nama: string | null;
+  kelas: ElearningKelas[];
 }
 
 export interface KontenRingkas {
@@ -60,6 +72,8 @@ export interface KontenRingkas {
   dosenId: number;
   /** Nama dosen penerbit (nama + gelar). */
   namaDosen: string | null;
+  /** Thumbnail foto dosen penerbit (data URL); null = inisial. */
+  fotoDosen?: string | null;
   deskripsi: string | null;
   url: string | null;
   lampiranNama: string | null;
@@ -104,7 +118,24 @@ export interface SoalKuis {
   id?: number | null;
   pertanyaan: string;
   pilihan: string[];
+  /** Soal satu jawaban: indeks jawaban benar. Soal multi: indeks jawaban benar pertama (kunci lengkap di jawabanBenarList). */
   jawabanBenar: number | null;
+  /** true = jawaban benar lebih dari satu; mahasiswa harus memilih tepat semuanya. */
+  multiJawaban?: boolean;
+  /** Kunci soal multi (indeks pilihan terurut). */
+  jawabanBenarList?: number[] | null;
+}
+
+/** Parameter pembuatan soal kuis dari materi (PDF / PPTX / DOCX) dengan AI. */
+export interface SoalAiPayload {
+  file: string;
+  namaFile: string;
+  jumlahSoal: number;
+  jumlahPilihan: number;
+  /** SATU = single answer, MULTI = multiple answer, CAMPURAN = sebagian soal multi. */
+  jenisJawaban: 'SATU' | 'MULTI' | 'CAMPURAN';
+  tingkat: 'MUDAH' | 'SEDANG' | 'SULIT' | 'CAMPURAN';
+  catatan?: string;
 }
 
 /** Gambar / dokumen materi (isi file diambil terpisah lewat api berkas). */
@@ -211,6 +242,10 @@ export interface KomentarKonten {
   createdAt: string;
   nama: string;
   peran: 'DOSEN' | 'MAHASISWA';
+  /** Thumbnail foto profil (data URL); null = tampilkan inisial. */
+  foto?: string | null;
+  /** Badge medali penulis (mahasiswa); kosong untuk dosen. */
+  medali?: BadgeMedali[];
   milikSaya: boolean;
 }
 
@@ -297,8 +332,14 @@ export const dosenElearningApi = {
     const { data } = await dosenHttp.get<ApiResponse<LaporanElearning>>(`/dosen-portal/elearning/kelas/${jadwalKuliahId}/laporan`);
     return data.data;
   },
-  async kelas(): Promise<ElearningKelas[]> {
-    const { data } = await dosenHttp.get<ApiResponse<ElearningKelas[]>>('/dosen-portal/elearning/kelas');
+  /** Kelas tahun akademik terpilih (default: tahun ajaran aktif); `semua` = seluruh semester. */
+  async kelas(opsi: { semua?: boolean } = {}): Promise<ElearningKelas[]> {
+    const { data } = await dosenHttp.get<ApiResponse<ElearningKelas[]>>('/dosen-portal/elearning/kelas', { params: opsi.semua ? { semua: 1 } : undefined });
+    return data.data;
+  },
+  /** Riwayat Kelas: kelas semester yang sudah tidak aktif, dikelompokkan per tahun ajaran. */
+  async riwayatKelas(): Promise<RiwayatKelasPeriode[]> {
+    const { data } = await dosenHttp.get<ApiResponse<RiwayatKelasPeriode[]>>('/dosen-portal/elearning/kelas-riwayat');
     return data.data;
   },
   /** Semua konten di kelas yang diampu, dikelompokkan per kelas (tampilan katalog). */
@@ -362,6 +403,15 @@ export const dosenElearningApi = {
     });
     return data;
   },
+  /** ZIP laporan tugas: Excel laporan + semua file jawaban mahasiswa (folder per tugas). */
+  async exportLaporanTugasZip(jadwalKuliahId: number, kontenId: number | null = null): Promise<Blob> {
+    const { data } = await dosenHttp.get(`/dosen-portal/elearning/kelas/${jadwalKuliahId}/laporan-tugas/export-zip`, {
+      params: kontenId ? { kontenId } : {},
+      responseType: 'blob',
+      timeout: 0,
+    });
+    return data;
+  },
   /** Template Excel soal kuis (Pertanyaan, Pilihan A–F, Jawaban Benar). */
   async templateSoal(): Promise<Blob> {
     const { data } = await dosenHttp.get('/dosen-portal/elearning/template-soal', { responseType: 'blob' });
@@ -370,6 +420,16 @@ export const dosenElearningApi = {
   /** Baca soal dari Excel (tidak menyimpan) — hasil dimuat ke form kuis. */
   async importSoal(file: string): Promise<{ message: string; soal: SoalKuis[]; errors: { row: number; message: string }[] }> {
     const { data } = await dosenHttp.post<ApiResponse<{ soal: SoalKuis[]; errors: { row: number; message: string }[] }>>('/dosen-portal/elearning/import-soal', { file });
+    return { message: data.message, ...data.data };
+  },
+  /** Status fitur opsional di form konten (saklar Modul Admin → Pengaturan Fitur). */
+  async fitur(): Promise<{ soalAi: boolean }> {
+    const { data } = await dosenHttp.get<ApiResponse<{ soalAi: boolean }>>('/dosen-portal/elearning/fitur');
+    return data.data;
+  },
+  /** Buat soal dari materi dengan AI (tidak menyimpan) — hasil dimuat ke form kuis untuk diperiksa dosen. */
+  async soalAi(payload: SoalAiPayload): Promise<{ message: string; soal: SoalKuis[]; diminta: number; dibuang: number }> {
+    const { data } = await dosenHttp.post<ApiResponse<{ soal: SoalKuis[]; diminta: number; dibuang: number }>>('/dosen-portal/elearning/soal-ai', payload);
     return { message: data.message, ...data.data };
   },
   async hasil(id: number): Promise<HasilKuis> {
@@ -403,6 +463,8 @@ export interface KontenMahasiswa {
   kelas: { kelas: string; kodeMataKuliah: string; namaMataKuliah: string; dosen: string | null };
   /** Dosen penerbit konten (nama + gelar). */
   namaDosen?: string | null;
+  /** Thumbnail foto dosen penerbit (data URL); null = inisial. */
+  fotoDosen?: string | null;
   dilihat?: { total: number; mahasiswa: number };
   /** Interaksi timeline: suka (disukai = oleh mahasiswa ini) & komentar. */
   interaksi?: { suka: number; disukai: boolean; komentar: number };
@@ -428,9 +490,18 @@ export interface KontenMahasiswa {
   lampiran?: string | null;
   gambar?: BerkasMateri[];
   dokumen?: BerkasMateri[];
-  soal?: { id: number; pertanyaan: string; pilihan: string[]; jawabanBenar?: number; jawabanAnda?: number | null }[];
-  /** Kuis: jawaban draf { soalId: indexPilihan | null } untuk melanjutkan pengerjaan. */
-  drafJawaban?: Record<string, number | null> | null;
+  soal?: {
+    id: number;
+    pertanyaan: string;
+    pilihan: string[];
+    /** Soal multi jawaban: mahasiswa memilih semua jawaban benar (checkbox). */
+    multiJawaban?: boolean;
+    jawabanBenar?: number;
+    jawabanBenarList?: number[];
+    jawabanAnda?: number | number[] | null;
+  }[];
+  /** Kuis: jawaban draf { soalId: indexPilihan | indexPilihan[] | null } untuk melanjutkan pengerjaan. */
+  drafJawaban?: Record<string, number | number[] | null> | null;
   /** Kuis berdurasi yang belum dimulai: soal belum dikirim. */
   perluMulai?: boolean;
   jumlahSoal?: number;
@@ -556,7 +627,7 @@ export const mahasiswaElearningApi = {
   },
   /** Kumpulkan / perbarui jawaban tugas. lampiran: undefined = tidak diubah, null = hapus, data URL = ganti. */
   /** Simpan draf pengerjaan kuis (bisa dilanjutkan nanti / dari perangkat lain). */
-  async simpanDraf(id: number, jawaban: Record<number, number | null>): Promise<{ disimpan: string; terjawab: number; jumlahSoal: number }> {
+  async simpanDraf(id: number, jawaban: Record<number, number | number[] | null>): Promise<{ disimpan: string; terjawab: number; jumlahSoal: number }> {
     const { data } = await mahasiswaHttp.put<ApiResponse<{ disimpan: string; terjawab: number; jumlahSoal: number }>>(`/mahasiswa-portal/elearning/${id}/draf`, { jawaban });
     return data.data;
   },
@@ -564,7 +635,7 @@ export const mahasiswaElearningApi = {
     const { data } = await mahasiswaHttp.post<ApiResponse<unknown>>(`/mahasiswa-portal/elearning/${id}/tugas`, body);
     return data.message;
   },
-  async kirim(id: number, jawaban: Record<number, number | null>): Promise<{ message: string; skor: number | null }> {
+  async kirim(id: number, jawaban: Record<number, number | number[] | null>): Promise<{ message: string; skor: number | null }> {
     const { data } = await mahasiswaHttp.post<ApiResponse<{ skor: number | null }>>(`/mahasiswa-portal/elearning/${id}/jawaban`, { jawaban });
     return { message: data.message, skor: data.data.skor };
   },

@@ -15,8 +15,8 @@ const bagian: PanduanBagian[] = [
         judul: 'Alur Pendaftaran',
         ringkas: 'Urutan proses yang juga tampil pada Status Pendaftaran peserta dan Progress Seleksi admin.',
         langkah: [
-          'Calon mahasiswa mendaftar di website publik lalu login ke portal pendaftaran.',
-          'Peserta mengisi Biodata dan Data Pendaftaran, lalu mengunggah dokumen.',
+          'Calon mahasiswa mendaftar di website publik cukup dengan data wajib (pilihan kelas, program studi, jalur pendaftaran, nama lengkap, nomor HP/WhatsApp, email, dan asal sekolah), lalu login ke portal pendaftaran.',
+          'Setelah login, peserta melengkapi Biodata dan Data Pendaftaran, lalu mengunggah dokumen.',
           'Panitia menjadwalkan tes di menu Tes Ujian dan menambahkan pesertanya.',
           'Peserta mengikuti tes; panitia menilai dan menetapkan hasil.',
           'Hasil Lulus membuat status penerimaan menjadi Diterima, lalu BAAK men-generate data mahasiswa dan NIM.',
@@ -26,7 +26,8 @@ const bagian: PanduanBagian[] = [
         judul: 'Portal Peserta',
         ringkas: 'Menu peserta: Status Pendaftaran, Biodata Saya, Data Pendaftaran, Dokumen Pendaftaran, Dokumen Beasiswa, dan Tes Ujian. Menu yang sudah selesai diberi centang hijau.',
         catatan: [
-          'Password awal peserta adalah nomor HP. Bila sudah diganti dan lupa, gunakan Reset password ke nomor HP pada Detail Peserta.',
+          'Password awal peserta adalah nomor HP. Mengganti password tidak wajib saat login pertama, tapi disarankan lewat menu Ganti Password di portal peserta.',
+          'Bila password sudah diganti dan lupa, gunakan Reset password ke nomor HP pada Detail Peserta.',
           'Bila satu nomor HP dipakai beberapa akun, peserta harus login memakai email.',
         ],
       },
@@ -93,6 +94,8 @@ const bagian: PanduanBagian[] = [
           'Klik ikon pensil untuk mengubah data, atau ikon tempat sampah untuk menghapus.',
         ],
         catatan: [
+          'Menghapus peserta juga menghapus akun pendaftarnya beserta biodata, dokumen, dan hasil tes ujian, sehingga angka Dashboard PMB dan Reporting ikut berkurang. Peserta yang sudah menjadi mahasiswa (punya NIM) tidak bisa dihapus.',
+          'Sumber Informasi juga bisa diisi calon mahasiswa sendiri di portal pendaftaran (menu Data Pendaftaran). Klik Kunci Data di popup Sumber Informasi agar isiannya tidak bisa diubah lagi oleh calon mahasiswa.',
           'Formulir Pendaftaran hijau bila semua Dokumen Pendaftaran sudah diunggah.',
           'Kelengkapan Persyaratan mengikuti dokumen beasiswa. Untuk jalur mandiri, statusnya mengikuti Dokumen Pendaftaran.',
           'Progress Seleksi: Pendaftaran → Kelengkapan Dokumen → Tes Masuk → hasil penerimaan.',

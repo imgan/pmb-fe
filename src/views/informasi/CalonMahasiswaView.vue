@@ -1048,7 +1048,7 @@ const resetPasswordPeserta = async (item: CalonMahasiswa) => {
     <ConfirmDialog
       :open="!!deleteTarget"
       title="Hapus Data Calon Mahasiswa"
-      :message="`Yakin ingin menghapus data ${deleteTarget?.nama ?? ''}?`"
+      :message="deleteTarget?.pesertaId ? `Yakin ingin menghapus ${deleteTarget.nama}? Akun pendaftarnya beserta biodata, dokumen, dan hasil tes ujian ikut terhapus.` : `Yakin ingin menghapus data ${deleteTarget?.nama ?? ''}?`"
       :loading="deleting"
       @confirm="handleDeleteConfirmed"
       @cancel="cancelDelete"

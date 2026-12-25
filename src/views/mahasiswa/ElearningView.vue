@@ -80,7 +80,24 @@ const lewat = (k: KontenMahasiswa) => !!k.tenggat && new Date(k.tenggat) < new D
 // ---- Detail ----
 const open = ref(false);
 const detail = ref<KontenMahasiswa | null>(null);
-const jawaban = reactive<Record<number, number | null>>({});
+// Soal satu jawaban: indeks pilihan; soal multi jawaban: array indeks pilihan.
+const jawaban = reactive<Record<number, number | number[] | null>>({});
+type SoalMahasiswa = NonNullable<KontenMahasiswa['soal']>[number];
+const belumDijawab = (v: number | number[] | null | undefined) => v === undefined || v === null || (Array.isArray(v) && !v.length);
+const pilihMulti = (soalId: number, j: number, aktif: boolean) => {
+  const sekarang = Array.isArray(jawaban[soalId]) ? (jawaban[soalId] as number[]) : [];
+  const set = new Set(sekarang);
+  if (aktif) set.add(j);
+  else set.delete(j);
+  jawaban[soalId] = [...set].sort((a, b) => a - b);
+};
+const terpilih = (soalId: number, j: number) => {
+  const v = jawaban[soalId];
+  return Array.isArray(v) ? v.includes(j) : v === j;
+};
+/** Setelah dikerjakan: kunci & jawaban mahasiswa sebagai array indeks (soal satu jawaban maupun multi). */
+const kunciOf = (s: SoalMahasiswa) => (s.multiJawaban ? (s.jawabanBenarList ?? []) : s.jawabanBenar !== undefined ? [s.jawabanBenar] : []);
+const andaOf = (s: SoalMahasiswa) => (Array.isArray(s.jawabanAnda) ? s.jawabanAnda : s.jawabanAnda === null || s.jawabanAnda === undefined ? [] : [s.jawabanAnda]);
 const AKSI: Record<JenisKonten, string> = { MATERI: 'mempelajari materi', VIDEO: 'menonton video', KUIS: 'mengerjakan kuis', TUGAS: 'mengumpulkan tugas' };
 const pesanKunci = (k: KontenMahasiswa) => (k.prasyarat ? 'Selesaikan dulu dengan ' + AKSI[k.prasyarat.jenis] + ' "' + k.prasyarat.judul + '"' : '');
 const buka = async (k: KontenMahasiswa) => {
@@ -108,7 +125,7 @@ const mengirim = ref(false);
 /** otomatis = durasi habis: kirim tanpa konfirmasi. */
 const kirim = async (otomatis = false) => {
   if (!detail.value?.soal || mengirim.value) return;
-  const kosong = detail.value.soal.filter((s) => jawaban[s.id] === undefined || jawaban[s.id] === null).length;
+  const kosong = detail.value.soal.filter((s) => belumDijawab(jawaban[s.id])).length;
   if (!otomatis) {
     const ok = await confirmAction({
       title: 'Kirim jawaban?',
@@ -529,19 +546,28 @@ const tandaiSelesai = async () => {
 
           <div v-for="(s, i) in detail.soal" :key="s.id" class="rounded-lg border border-outline-variant p-4">
             <p class="font-medium mb-2 whitespace-pre-line">{{ i + 1 }}. {{ s.pertanyaan }}</p>
+            <p v-if="s.multiJawaban" class="-mt-1 mb-2 text-label-sm text-on-surface-variant">Pilih semua jawaban yang benar (bisa lebih dari satu).</p>
             <div class="space-y-1.5">
               <label
                 v-for="(p, j) in s.pilihan"
                 :key="j"
                 class="flex items-center gap-2 px-3 py-2 rounded-md border text-body-sm"
                 :class="[
-                  sudahDikerjakan && s.jawabanBenar === j ? 'border-[#059669] bg-[#059669]/10' : '',
-                  sudahDikerjakan && s.jawabanAnda === j && s.jawabanBenar !== j ? 'border-error bg-error-container/40' : '',
+                  sudahDikerjakan && kunciOf(s).includes(j) ? 'border-[#059669] bg-[#059669]/10' : '',
+                  sudahDikerjakan && andaOf(s).includes(j) && !kunciOf(s).includes(j) ? 'border-error bg-error-container/40' : '',
                   !sudahDikerjakan ? 'border-outline-variant cursor-pointer hover:bg-surface-container' : 'border-outline-variant',
                 ]"
               >
                 <input
-                  v-if="!sudahDikerjakan"
+                  v-if="!sudahDikerjakan && s.multiJawaban"
+                  type="checkbox"
+                  :checked="terpilih(s.id, j)"
+                  class="h-4 w-4 accent-primary"
+                  :disabled="lewat(detail)"
+                  @change="pilihMulti(s.id, j, ($event.target as HTMLInputElement).checked)"
+                />
+                <input
+                  v-else-if="!sudahDikerjakan"
                   v-model="jawaban[s.id]"
                   type="radio"
                   :name="`soal-${s.id}`"
@@ -551,8 +577,8 @@ const tandaiSelesai = async () => {
                 />
                 <span class="font-semibold w-5">{{ HURUF[j] }}.</span>
                 <span class="flex-1">{{ p }}</span>
-                <span v-if="sudahDikerjakan && s.jawabanBenar === j" class="material-symbols-outlined text-[#05603a]" style="font-size: 18px" title="Jawaban benar">check_circle</span>
-                <span v-else-if="sudahDikerjakan && s.jawabanAnda === j" class="material-symbols-outlined text-error" style="font-size: 18px" title="Jawaban Anda">cancel</span>
+                <span v-if="sudahDikerjakan && kunciOf(s).includes(j)" class="material-symbols-outlined text-[#05603a]" style="font-size: 18px" title="Jawaban benar">check_circle</span>
+                <span v-else-if="sudahDikerjakan && andaOf(s).includes(j)" class="material-symbols-outlined text-error" style="font-size: 18px" title="Jawaban Anda">cancel</span>
               </label>
             </div>
           </div>

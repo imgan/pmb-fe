@@ -8,14 +8,13 @@ import { useMahasiswaAuthStore } from '@/stores/mahasiswaAuth';
 import { useKampusStore } from '@/stores/kampus';
 import { STAFF_MODULES } from '@/constants/staffModules';
 import { extractErrorMessage } from '@/api/http';
-import { toastInfo } from '@/utils/swal';
+import UnduhAplikasiCard from '@/components/UnduhAplikasiCard.vue';
 
 /**
  * Halaman login modul LMS (gaya portal e-learning): ilustrasi di kiri, panel login di kanan.
  * - "Siakad": masuk dengan akun SIAKAD — Dosen (NIP / NIDN / email) → E-learning dosen, Mahasiswa (NIM / email)
  *   → E-learning mahasiswa.
  * - Form email: email dosen / mahasiswa dikenali otomatis; username tanpa "@" = akun staf LMS (console /lms).
- * - Google: belum dikonfigurasi (info saja).
  */
 const router = useRouter();
 const authStore = useAuthStore();
@@ -24,7 +23,7 @@ const mahasiswaAuthStore = useMahasiswaAuthStore();
 const kampusStore = useKampusStore();
 kampusStore.load();
 
-const mode = ref<'email' | 'siakad'>('email');
+const mode = ref<'email' | 'siakad'>('siakad');
 const peran = ref<'dosen' | 'mahasiswa'>('mahasiswa');
 const identitas = ref('');
 const password = ref('');
@@ -52,12 +51,24 @@ const masuk = async () => {
   try {
     if (mode.value === 'siakad') {
       const isEmail = id.includes('@');
-      if (peran.value === 'dosen') {
-        await dosenAuthStore.login({ ...(isEmail ? { email: id } : { nip: id }), password: password.value });
-        return keElearningDosen();
+      try {
+        if (peran.value === 'dosen') {
+          await dosenAuthStore.login({ ...(isEmail ? { email: id } : { nip: id }), password: password.value });
+          return keElearningDosen();
+        }
+        await mahasiswaAuthStore.login({ ...(isEmail ? { email: id } : { nim: id }), password: password.value });
+        return keElearningMahasiswa();
+      } catch (errPeran) {
+        // Bukan akun dosen/mahasiswa → coba sebagai akun staf LMS (mis. superadmin) dengan username yang sama.
+        if (isEmail) throw errPeran;
+        try {
+          return await loginStaf(id);
+        } catch (errStaf) {
+          // Username staf valid tapi tanpa akses LMS → tampilkan pesan itu; selain itu pesan login peran.
+          if (errStaf instanceof Error && !('response' in errStaf)) throw errStaf;
+          throw errPeran;
+        }
       }
-      await mahasiswaAuthStore.login({ ...(isEmail ? { email: id } : { nim: id }), password: password.value });
-      return keElearningMahasiswa();
     }
     // Form email: username tanpa "@" = staf LMS; email dicoba sebagai dosen lalu mahasiswa.
     if (!id.includes('@')) return await loginStaf(id);
@@ -80,7 +91,6 @@ const pilihSiakad = () => {
   identitas.value = '';
   error.value = null;
 };
-const google = () => toastInfo('Masuk dengan Google belum tersedia. Gunakan akun SIAKAD atau email.');
 const LABEL_IDENTITAS = { dosen: 'NIP / NIDN / Email Dosen', mahasiswa: 'NIM / Email Mahasiswa' };
 </script>
 
@@ -94,61 +104,128 @@ const LABEL_IDENTITAS = { dosen: 'NIP / NIDN / Email Dosen', mahasiswa: 'NIM / E
 
         <!-- Mockup aplikasi -->
         <div class="relative mt-10 flex items-end gap-8">
-          <div class="relative w-64 rounded-[2rem] border-[6px] border-on-surface/80 bg-surface-container-lowest shadow-2xl overflow-hidden">
-            <div class="bg-primary px-4 pt-3 pb-4 text-on-primary">
-              <div class="flex justify-between text-[10px] opacity-90"><span>9:41</span><span class="material-symbols-outlined" style="font-size: 12px">signal_cellular_alt</span></div>
-              <!-- Logo kampus (Politeknik Bhakti Kartini) + label LMS; tanpa logo → ikon. -->
-              <div class="mt-2 flex items-center gap-2">
-                <img
-                  v-if="kampusStore.kampus?.logoUrl"
-                  :src="kampusStore.kampus.logoUrl"
-                  :alt="kampusStore.kampus.namaKampus || 'Logo kampus'"
-                  class="h-8 w-auto max-w-[9rem] object-contain shrink-0"
-                />
-                <span v-else class="material-symbols-outlined" style="font-size: 20px">cast_for_education</span>
-                <span class="font-semibold text-label-md" :class="kampusStore.kampus?.logoUrl ? 'pl-2 border-l border-on-primary/40' : ''">LMS</span>
+          <!-- Mockup = tampilan Beranda aplikasi mobile SMART Mahasiswa (data contoh, bukan data asli). -->
+          <div class="relative w-64 h-[520px] rounded-[2rem] border-[6px] border-on-surface/80 bg-surface shadow-2xl overflow-hidden">
+            <!-- Header emas -->
+            <div class="bg-primary px-3 pt-2.5 pb-2.5 text-on-primary">
+              <div class="flex justify-between text-[9px] opacity-90"><span>9:41</span><span class="material-symbols-outlined" style="font-size: 11px">signal_cellular_alt</span></div>
+              <div class="mt-1.5 flex items-center gap-2">
+                <span class="w-7 h-7 rounded-lg bg-white/90 flex items-center justify-center overflow-hidden shrink-0">
+                  <img v-if="kampusStore.kampus?.faviconUrl" :src="kampusStore.kampus.faviconUrl" alt="" class="w-6 h-6 object-contain" />
+                  <span v-else class="material-symbols-outlined text-primary" style="font-size: 16px">school</span>
+                </span>
+                <div class="min-w-0 flex-1 leading-tight">
+                  <p class="flex items-center gap-1 text-[11px] font-extrabold">
+                    SMART <span class="px-1.5 rounded-full bg-white/35 text-[7.5px] font-semibold">Beranda</span>
+                  </p>
+                  <p class="text-[8px] opacity-80">Semester Ganjil</p>
+                </div>
+                <span class="material-symbols-outlined" style="font-size: 15px">forum</span>
+                <span class="material-symbols-outlined" style="font-size: 15px">notifications</span>
               </div>
             </div>
-            <div class="p-3 space-y-2.5">
-              <div v-for="(c, i) in [
-                { icon: 'smart_display', warna: 'bg-[#d83b3b]/10 text-[#a32020]', judul: 'Video: Pengantar Komunikasi', sub: 'Pertemuan 1 · Wajib' },
-                { icon: 'library_books', warna: 'bg-[#2563eb]/10 text-[#1e40af]', judul: 'Materi Pertemuan 2', sub: 'PDF · 12 halaman' },
-                { icon: 'quiz', warna: 'bg-[#7c3aed]/10 text-[#5b21b6]', judul: 'Kuis Bab 1', sub: '10 soal · Skor 85' },
-              ]" :key="i" class="flex items-center gap-2 rounded-lg border border-outline-variant p-2">
-                <span class="material-symbols-outlined rounded-md p-1.5" :class="c.warna" style="font-size: 18px">{{ c.icon }}</span>
-                <div class="min-w-0">
-                  <p class="text-[11px] font-semibold text-on-surface truncate">{{ c.judul }}</p>
-                  <p class="text-[10px] text-on-surface-variant">{{ c.sub }}</p>
-                </div>
-                <span v-if="i !== 1" class="material-symbols-outlined ml-auto text-[#059669]" style="font-size: 16px; font-variation-settings: 'FILL' 1">check_circle</span>
-              </div>
-              <div class="rounded-lg bg-primary-container/50 p-2.5">
-                <p class="text-[11px] font-semibold text-on-surface">Pengumuman Kelas</p>
-                <!-- Contoh pengumuman: thumbnail berikon + judul, keterangan & pengirim. -->
-                <div class="mt-1.5 flex gap-2 rounded-md bg-surface-container-lowest/80 p-2">
-                  <div class="relative w-14 h-14 shrink-0 rounded-md overflow-hidden bg-gradient-to-br from-primary to-primary/40 flex items-center justify-center">
-                    <span class="material-symbols-outlined text-on-primary" style="font-size: 26px">campaign</span>
-                    <span class="absolute bottom-0 inset-x-0 bg-black/25 text-[8px] font-semibold text-white text-center py-px">PENTING</span>
-                  </div>
+
+            <div class="px-2.5 pt-2.5 space-y-2">
+              <!-- Kartu sapaan -->
+              <div class="rounded-xl border border-outline-variant bg-gradient-to-br from-[#fffbef] to-surface-container-lowest p-2.5">
+                <div class="flex items-start justify-between gap-1">
                   <div class="min-w-0">
-                    <p class="text-[11px] font-semibold text-on-surface leading-tight">Jadwal UTS dimajukan ke Senin</p>
-                    <p class="text-[10px] text-on-surface-variant leading-snug mt-0.5">Ruang B.204 pukul 08.00 WIB. Jangan lupa bawa kartu ujian.</p>
-                    <p class="text-[9px] text-primary font-medium mt-0.5">Dosen Pengampu · 2 jam lalu</p>
+                    <p class="text-[11px] font-extrabold">Halo, Dewi Lestari 👋</p>
+                    <p class="text-[7.5px] text-on-surface-variant">NIM 134612610001 · D3 Farmasi (Sem 3)</p>
+                  </div>
+                  <span class="px-1.5 py-px rounded-full bg-success-container text-on-success-container text-[7.5px] font-semibold">Aktif</span>
+                </div>
+                <div class="mt-2 grid grid-cols-2 gap-1.5">
+                  <div class="rounded-lg border border-outline-variant bg-surface-container-lowest p-1.5">
+                    <p class="flex justify-between text-[7.5px] text-on-surface-variant">
+                      IPK Kumulatif<span class="material-symbols-outlined text-primary" style="font-size: 10px">workspace_premium</span>
+                    </p>
+                    <p class="text-[15px] font-extrabold leading-tight">3,72 <span class="text-[7.5px] font-normal text-on-surface-variant">/ 4.00</span></p>
+                    <span class="inline-block mt-0.5 px-1 rounded bg-primary/15 text-primary text-[7px] font-semibold">Dengan Pujian</span>
+                  </div>
+                  <div class="rounded-lg border border-outline-variant bg-surface-container-lowest p-1.5">
+                    <p class="flex justify-between text-[7.5px] text-on-surface-variant">
+                      Presensi Kuliah<span class="material-symbols-outlined text-primary" style="font-size: 10px">verified</span>
+                    </p>
+                    <p class="text-[15px] font-extrabold leading-tight">92%</p>
+                    <span class="inline-block mt-0.5 px-1 rounded bg-success/15 text-success text-[7px] font-semibold">Tertib &amp; Aman</span>
                   </div>
                 </div>
+                <p class="mt-1.5 flex justify-between text-[7.5px] font-semibold">SKS Tempuh: 64 / 108 SKS<span class="text-primary">59%</span></p>
+                <div class="mt-1 h-1 rounded-full bg-surface-container overflow-hidden"><div class="h-full w-[59%] rounded-full bg-primary" /></div>
+              </div>
+
+              <!-- Aksi cepat -->
+              <div class="grid grid-cols-4 gap-1.5">
+                <div
+                  v-for="a in [
+                    { icon: 'how_to_reg', label: 'Presensi' },
+                    { icon: 'assignment', label: 'KRS' },
+                    { icon: 'calendar_month', label: 'Kalender' },
+                    { icon: 'payments', label: 'UKT', chip: 'Lunas' },
+                    { icon: 'mark_email_unread', label: 'Surat' },
+                    { icon: 'assignment_ind', label: 'Kartu Ujian' },
+                    { icon: 'fact_check', label: 'Kehadiran' },
+                    { icon: 'cast_for_education', label: 'E-learning' },
+                  ]"
+                  :key="a.label"
+                  class="rounded-lg border border-outline-variant bg-surface-container-lowest py-1.5 flex flex-col items-center"
+                >
+                  <span class="w-6 h-6 rounded-md bg-primary-container text-on-primary-container flex items-center justify-center">
+                    <span class="material-symbols-outlined" style="font-size: 13px">{{ a.icon }}</span>
+                  </span>
+                  <span class="mt-0.5 text-[7px] font-semibold text-center leading-tight">{{ a.label }}</span>
+                  <span v-if="a.chip" class="px-1 rounded bg-success/15 text-success text-[6px] font-bold">{{ a.chip }}</span>
+                </div>
+              </div>
+
+              <!-- Kuliah hari ini -->
+              <p class="flex items-center gap-1 text-[10px] font-bold">
+                <span class="material-symbols-outlined text-primary" style="font-size: 12px">schedule</span>Kuliah Hari Ini
+              </p>
+              <div class="rounded-lg border border-success bg-surface-container-lowest overflow-hidden flex">
+                <div class="w-1 bg-success" />
+                <div class="flex-1 p-2">
+                  <p class="flex justify-between text-[7.5px] font-bold text-primary">
+                    08.00 – 09.40 WIB<span class="px-1 rounded-full bg-success/15 text-success">● Sedang berlangsung</span>
+                  </p>
+                  <p class="text-[9.5px] font-bold mt-0.5">Farmakologi Dasar</p>
+                  <div class="mt-1 rounded-md bg-success text-white text-[8px] font-semibold text-center py-1">Check-in Presensi Mahasiswa</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Navigasi bawah: Beranda menonjol di tengah, Profil di kanan -->
+            <div class="absolute bottom-0 inset-x-0 h-12 bg-surface-container-lowest border-t border-outline-variant/60 flex items-end pb-1.5 text-[7px] text-on-surface-variant">
+              <div class="flex-1 flex flex-col items-center"><span class="material-symbols-outlined" style="font-size: 15px">event_note</span>Jadwal</div>
+              <div class="flex-1 flex flex-col items-center"><span class="material-symbols-outlined" style="font-size: 15px">assignment</span>Tugas LMS</div>
+              <div class="flex-1 flex flex-col items-center relative">
+                <span
+                  class="absolute -top-8 w-11 h-11 rounded-full border-[3px] border-surface-container-lowest bg-gradient-to-br from-[#d4b565] via-primary to-[#8c7130] text-on-primary flex items-center justify-center shadow-lg"
+                >
+                  <span class="material-symbols-outlined" style="font-size: 20px; font-variation-settings: 'FILL' 1">home</span>
+                </span>
+                <span class="font-bold text-on-primary-container">Beranda</span>
+              </div>
+              <div class="flex-1 flex flex-col items-center"><span class="material-symbols-outlined" style="font-size: 15px">school</span>Nilai KHS</div>
+              <div class="flex-1 flex flex-col items-center">
+                <span class="w-4 h-4 rounded-full bg-primary-container text-on-primary-container text-[6.5px] font-bold flex items-center justify-center">DL</span>Profil
               </div>
             </div>
           </div>
-          <div class="mb-6 rounded-2xl bg-surface-container-lowest shadow-xl border border-outline-variant p-4 w-56">
+          <!-- Kartu samping: presensi mandiri saat dosen memulai sesi -->
+          <div class="mb-6 w-60 rounded-2xl p-4 shadow-xl text-white bg-gradient-to-br from-[#047857] to-[#10b981]">
             <div class="flex items-center gap-2">
-              <span class="material-symbols-outlined text-primary bg-primary-container/60 rounded-full p-2" style="font-size: 22px">insights</span>
-              <div>
-                <p class="text-label-md font-semibold">Progres Belajar</p>
-                <p class="text-label-sm text-on-surface-variant">Minggu ini</p>
+              <span class="material-symbols-outlined bg-white/20 rounded-full p-2" style="font-size: 22px">how_to_reg</span>
+              <div class="min-w-0">
+                <p class="text-label-md font-semibold">Presensi Mandiri</p>
+                <p class="text-label-sm opacity-90 flex items-center gap-1">
+                  <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />Sesi sedang berlangsung
+                </p>
               </div>
             </div>
-            <div class="mt-3 h-2 rounded-full bg-surface-container overflow-hidden"><div class="h-full w-3/4 rounded-full bg-[#059669]" /></div>
-            <p class="mt-1.5 text-label-sm text-on-surface-variant">8 dari 11 konten selesai</p>
+            <p class="mt-3 text-label-sm opacity-90">Tombol hadir muncul otomatis begitu dosen menekan Mulai di kelas.</p>
+            <div class="mt-3 rounded-lg bg-white text-[#047857] text-label-md font-semibold text-center py-2">Presensi Sekarang</div>
           </div>
         </div>
 
@@ -241,35 +318,13 @@ const LABEL_IDENTITAS = { dosen: 'NIP / NIDN / Email Dosen', mahasiswa: 'NIM / E
     <!-- Kanan: panel login -->
     <section class="w-full lg:w-[34rem] flex flex-col px-6 sm:px-14 py-10">
       <div class="flex-1 flex flex-col justify-center w-full max-w-sm mx-auto">
+        <!-- Unduh aplikasi mobile SMART Mahasiswa (APK disajikan pmb-be di /download). -->
+        <UnduhAplikasiCard class="mb-8" />
         <div class="mb-6">
           <img v-if="kampusStore.kampus?.logoUrl" :src="kampusStore.kampus.logoUrl" :alt="kampusStore.kampus.namaKampus || 'Logo kampus'" class="h-14 w-auto object-contain" />
           <span v-else class="font-bold text-headline-md text-primary">{{ kampusStore.kampus?.namaKampus || 'Politeknik Bhakti Kartini' }}</span>
         </div>
         <h2 class="text-headline-md font-semibold text-on-surface mb-4">Masuk ke LMS</h2>
-
-        <div class="grid grid-cols-2 gap-3">
-          <button
-            type="button"
-            class="flex items-center justify-center gap-2 py-2.5 rounded-lg border font-semibold text-label-md transition-colors"
-            :class="mode === 'siakad' ? 'border-primary bg-primary-container text-on-primary-container' : 'border-outline-variant hover:bg-surface-container'"
-            @click="pilihSiakad"
-          >
-            <span class="material-symbols-outlined" style="font-size: 20px">school</span>Siakad
-          </button>
-          <button type="button" class="flex items-center justify-center gap-2 py-2.5 rounded-lg border border-outline-variant font-semibold text-label-md hover:bg-surface-container" @click="google">
-            <svg viewBox="0 0 48 48" class="w-5 h-5" aria-hidden="true">
-              <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
-              <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
-              <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
-              <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
-            </svg>
-            Google
-          </button>
-        </div>
-
-        <div class="my-5 flex items-center gap-3 text-label-sm text-on-surface-variant">
-          <span class="flex-1 h-px bg-outline-variant" />{{ mode === 'siakad' ? 'Akun SIAKAD' : 'Atau' }}<span class="flex-1 h-px bg-outline-variant" />
-        </div>
 
         <form class="space-y-4" @submit.prevent="masuk">
           <div v-if="error" class="px-3 py-2 rounded-md bg-error-container text-on-error-container text-body-sm">{{ error }}</div>
@@ -320,7 +375,7 @@ const LABEL_IDENTITAS = { dosen: 'NIP / NIDN / Email Dosen', mahasiswa: 'NIM / E
         </form>
 
         <p class="mt-5 text-center text-body-sm text-on-surface-variant">
-          <template v-if="mode === 'email'">Dosen &amp; mahasiswa juga bisa masuk lewat tombol <button type="button" class="font-semibold text-primary hover:underline" @click="pilihSiakad">Siakad</button>.</template>
+          <template v-if="mode === 'email'">Dosen / mahasiswa? <button type="button" class="font-semibold text-primary hover:underline" @click="pilihSiakad">Masuk dengan akun SIAKAD</button>.</template>
           <template v-else>Staf LMS? <button type="button" class="font-semibold text-primary hover:underline" @click="pilihSiakad">Masuk dengan username</button>.</template>
         </p>
         <p class="mt-4 text-center text-label-sm text-on-surface-variant">

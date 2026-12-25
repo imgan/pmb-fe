@@ -22,9 +22,8 @@ const handleSubmit = async () => {
   try {
     await pesertaAuthStore.login(username.value.trim(), password.value);
     const redirect = (route.query.redirect as string) || '/pendaftaran/biodata';
-    // Masih memakai password awal (nomor HP) → wajib ganti password dulu.
-    if (pesertaAuthStore.peserta?.wajibGantiPassword) router.push({ name: 'pendaftaran-ganti-password', query: { redirect } });
-    else router.push(redirect);
+    // Ganti password tidak wajib: langsung ke halaman tujuan walau masih memakai password awal (nomor HP).
+    router.push(redirect);
   } catch (err) {
     error.value = extractErrorMessage(err, 'Nomor HP/email atau password salah');
   } finally {

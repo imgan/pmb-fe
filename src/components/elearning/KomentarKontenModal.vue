@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import Modal from '@/components/ui/Modal.vue';
+import TeksTautan from '@/components/ui/TeksTautan.vue';
+import MedaliBadgeBaris from '@/components/medali/MedaliBadgeBaris.vue';
+import EmojiPicker from '@/components/ui/EmojiPicker.vue';
+import { sisipkanDiKursor } from '@/utils/emoji';
 import { dosenElearningApi, type KomentarKonten } from '@/api/elearning';
 import { extractErrorMessage } from '@/api/http';
 import { toastError } from '@/utils/swal';
@@ -12,6 +16,7 @@ const open = defineModel<boolean>({ default: false });
 const komentar = ref<KomentarKonten[]>([]);
 const loading = ref(false);
 const isi = ref('');
+const inputBalas = ref<HTMLInputElement | null>(null);
 const mengirim = ref(false);
 watch(
   () => [open.value, props.kontenId],
@@ -57,8 +62,10 @@ const waktu = (iso: string) => new Date(iso).toLocaleString('id-ID', { day: 'num
     <p v-else-if="!komentar.length" class="p-6 text-center text-body-sm text-on-surface-variant">Belum ada komentar.</p>
     <ul v-else class="space-y-3 max-h-[50vh] overflow-y-auto pr-1">
       <li v-for="k in komentar" :key="k.id" class="flex gap-3">
+        <img v-if="k.foto" :src="k.foto" :alt="k.nama" class="w-11 h-11 shrink-0 rounded-full object-cover bg-surface-container" />
         <span
-          class="w-9 h-9 shrink-0 rounded-full flex items-center justify-center font-semibold"
+          v-else
+          class="w-11 h-11 shrink-0 rounded-full flex items-center justify-center font-semibold"
           :class="k.peran === 'DOSEN' ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface'"
         >
           {{ (k.nama ?? '?').charAt(0).toUpperCase() }}
@@ -66,10 +73,11 @@ const waktu = (iso: string) => new Date(iso).toLocaleString('id-ID', { day: 'num
         <div class="flex-1 min-w-0 rounded-lg bg-surface-container-low px-3 py-2">
           <p class="text-body-sm">
             <span class="font-semibold">{{ k.nama }}</span>
+            <MedaliBadgeBaris :medali="k.medali" :maks="5" :ukuran="16" class="ml-1" />
             <span v-if="k.peran === 'DOSEN'" class="ml-1 text-[11px] rounded px-1.5 py-0.5 bg-primary-container text-on-primary-container">Dosen</span>
             <span class="ml-2 text-label-sm text-on-surface-variant">{{ waktu(k.createdAt) }}</span>
           </p>
-          <p class="text-body-md whitespace-pre-line break-words">{{ k.isi }}</p>
+          <p class="text-body-md whitespace-pre-line break-words"><TeksTautan :teks="k.isi" /></p>
         </div>
         <button type="button" class="self-start p-1 text-on-surface-variant hover:text-[#a32020]" title="Hapus komentar" @click="hapus(k)">
           <span class="material-symbols-outlined" style="font-size: 18px">delete</span>
@@ -77,7 +85,9 @@ const waktu = (iso: string) => new Date(iso).toLocaleString('id-ID', { day: 'num
       </li>
     </ul>
     <form class="mt-4 flex gap-2" @submit.prevent="kirim">
+      <EmojiPicker @pilih="(e) => (isi = sisipkanDiKursor(inputBalas, isi, e))" />
       <input
+        ref="inputBalas"
         v-model="isi"
         type="text"
         maxlength="1000"

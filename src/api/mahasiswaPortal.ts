@@ -151,6 +151,47 @@ export const mahasiswaKtmApi = {
   },
 };
 
+/** Kartu ujian UTS / UAS (portal Mahasiswa → Cetak). */
+export type JenisKartuUjian = 'uts' | 'uas';
+export interface KartuUjianMatakuliah {
+  jadwalKuliahId: number;
+  kode: string;
+  nama: string;
+  sksTeori: number;
+  sksPraktik: number;
+  ruangan: string | null;
+  dosen: string | null;
+  /** YYYY-MM-DD; null = belum dijadwalkan prodi. */
+  tanggal: string | null;
+  status: 'ONLINE' | 'OFFLINE' | null;
+  sifat: string | null;
+}
+export interface KartuUjianData {
+  jenis: 'UTS' | 'UAS';
+  judul: string;
+  /** false = belum memenuhi batas pembayaran akademik / KRS belum disetujui (lihat pesanCekal). */
+  bolehCetak: boolean;
+  pesanCekal: string | null;
+  syaratPembayaran: { aktif: boolean; minBayar: number; persenDibayar: number | null };
+  tahunAkademik: string;
+  jenisSemester: string;
+  semester: number;
+  semesterLabel: string;
+  mahasiswa: { nim: string; namaLengkap: string; programStudi: string | null; kelas: string | null; photo: string | null };
+  matakuliah: KartuUjianMatakuliah[];
+}
+
+export const mahasiswaKartuUjianApi = {
+  async get(jenis: JenisKartuUjian): Promise<KartuUjianData> {
+    const { data } = await mahasiswaHttp.get<ApiResponse<KartuUjianData>>(`/mahasiswa-portal/kartu-ujian/${jenis}`);
+    return data.data;
+  },
+  async cetakPdf(jenis: JenisKartuUjian): Promise<Blob> {
+    const { data } = await mahasiswaHttp.get(`/mahasiswa-portal/kartu-ujian/${jenis}/pdf`, { responseType: 'blob' });
+    return data;
+  },
+};
+
 export const mahasiswaNilaiApi = {
   async list(params: { semester?: number } = {}): Promise<KhsSemester[]> {
     const { data } = await mahasiswaHttp.get<ApiResponse<KhsSemester[]>>('/mahasiswa-portal/nilai', { params });

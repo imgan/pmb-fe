@@ -30,8 +30,10 @@ const props = withDefaults(
     defaultJurusanId?: number | '';
     /** Prodi dikunci ke prodi sesi login. */
     prodiLocked?: boolean;
+    /** Ruangan ujian bisa diubah (modul Prodi & BAAK; portal dosen tidak). */
+    ubahRuangan?: boolean;
   }>(),
-  { canUpdate: true, tahunAjaranOptions: () => [], defaultTahunAjaranId: '', prodiOptions: () => [], defaultJurusanId: '', prodiLocked: false }
+  { ubahRuangan: false, canUpdate: true, tahunAjaranOptions: () => [], defaultTahunAjaranId: '', prodiOptions: () => [], defaultJurusanId: '', prodiLocked: false }
 );
 
 const JENIS_OPTIONS = [
@@ -126,14 +128,19 @@ const formatTanggal = (v: string | null) => {
 
 // ---- Edit isian ----
 const editing = ref<JadwalUjianRow | null>(null);
-const form = reactive<{ status: StatusUjian | '' | null; sifat: string | number | null; tanggal: string }>({ status: '', sifat: '', tanggal: '' });
+const form = reactive<{ status: StatusUjian | '' | null; sifat: string | number | null; tanggal: string; ruangan: string | number | null }>({
+  status: '',
+  sifat: '',
+  tanggal: '',
+  ruangan: '',
+});
 const saving = ref(false);
 const formError = ref<string | null>(null);
 
 const openEdit = (row: JadwalUjianRow) => {
   editing.value = row;
   formError.value = null;
-  Object.assign(form, { status: row.status ?? '', sifat: row.sifat ?? '', tanggal: row.tanggal ?? '' });
+  Object.assign(form, { status: row.status ?? '', sifat: row.sifat ?? '', tanggal: row.tanggal ?? '', ruangan: row.ruanganUjian ?? row.ruangan ?? '' });
 };
 
 const simpan = async () => {
@@ -146,6 +153,7 @@ const simpan = async () => {
       status: (form.status || null) as StatusUjian | null,
       sifat: form.sifat ? String(form.sifat) : null,
       tanggal: form.tanggal || null,
+      ...(props.ubahRuangan ? { ruangan: form.ruangan ? String(form.ruangan) : null } : {}),
     });
     toastSuccess(`Jadwal ${jenisUjian.value} disimpan`);
     editing.value = null;
@@ -250,6 +258,12 @@ const handleExport = async () => {
         <SelectInput v-model="form.status" label="Status" placeholder="--Pilih status--" :options="STATUS_OPTIONS" />
         <SelectInput v-model="form.sifat" label="Sifat" placeholder="--Pilih sifat ujian--" :options="sifatOptions" />
         <TextInput v-model="form.tanggal" label="Tanggal Ujian" type="date" />
+        <div v-if="ubahRuangan">
+          <TextInput v-model="form.ruangan" label="Ruangan Ujian" placeholder="mis. R.301, Lab Komputer 2, Aula" />
+          <p class="mt-1 text-label-sm text-on-surface-variant">
+            Kosongkan untuk memakai ruangan kuliah ({{ editing.ruanganKuliah || 'belum diisi' }}). Isi bebas, boleh lebih dari satu ruangan.
+          </p>
+        </div>
       </div>
       <template #footer>
         <AppButton variant="secondary" @click="editing = null">Batal</AppButton>

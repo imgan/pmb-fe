@@ -1,5 +1,6 @@
 import { http } from './http';
-import type { ApiResponse } from '@/types/common';
+import type { ApiResponse, PagingMeta } from '@/types/common';
+import type { PesanObrolan } from './elearningSosial';
 import type { JenisKonten, TargetKonten } from './elearning';
 
 /** Konsol LMS (modul staf /lms): pemantauan e-learning seluruh kampus per tahun akademik. */
@@ -251,5 +252,59 @@ export const lmsConsoleApi = {
   async exportLaporan(f: LmsFilter): Promise<Blob> {
     const { data } = await http.get('/lms-console/laporan/export', { params: bersih(f), responseType: 'blob' });
     return data;
+  },
+};
+
+// ---------------------------------------------------------------- LMS → Obrolan (pantau obrolan, hanya-baca)
+export interface LmsObrolan {
+  id: number;
+  jenis: 'KELAS' | 'PRIBADI';
+  nama: string;
+  keterangan: string;
+  kodeMataKuliah: string | null;
+  ikon: string | null;
+  anggota: { tipe: 'M' | 'D' | 'A'; id: number; nama: string; nomor: string }[];
+  jumlahPesan: number;
+  terakhir: { isi: string; waktu: string; pengirim: string } | null;
+}
+
+export const lmsObrolanApi = {
+  async daftar(query: { jenis?: string; search?: string; page?: number; limit?: number }): Promise<{ data: LmsObrolan[]; meta: PagingMeta }> {
+    const { data } = await http.get<ApiResponse<LmsObrolan[]> & { meta: PagingMeta }>('/lms-console/obrolan', { params: bersih(query) });
+    return { data: data.data, meta: data.meta };
+  },
+  async pesan(id: number, opsi: { setelah?: number; sebelum?: number; dari?: number } = {}): Promise<{ pesan: PesanObrolan[]; adaLebihLama: boolean; ditarik?: number[] }> {
+    const { data } = await http.get<ApiResponse<{ pesan: PesanObrolan[]; adaLebihLama: boolean; ditarik?: number[] }>>(`/lms-console/obrolan/${id}/pesan`, { params: opsi });
+    return data.data;
+  },
+  /** Admin ikut mengirim pesan dengan badge (Superadmin / Developer). */
+  async kirim(id: number, body: { isi?: string | null; balasId?: number | null; label: string }): Promise<void> {
+    await http.post(`/lms-console/obrolan/${id}/pesan`, body);
+  },
+  async tarik(id: number, pesanId: number): Promise<void> {
+    await http.delete(`/lms-console/obrolan/${id}/pesan/${pesanId}`);
+  },
+  async lampiran(id: number, pesanId: number): Promise<{ lampiran: string; nama: string; tipe: string | null }> {
+    const { data } = await http.get<ApiResponse<{ lampiran: string; nama: string; tipe: string | null }>>(`/lms-console/obrolan/${id}/pesan/${pesanId}/lampiran`);
+    return data.data;
+  },
+  /** Satu obrolan (boleh belum ada pesan) dalam bentuk baris daftar. */
+  async satu(id: number): Promise<LmsObrolan | null> {
+    const { data } = await http.get<ApiResponse<LmsObrolan[]>>('/lms-console/obrolan', { params: { id } });
+    return data.data[0] ?? null;
+  },
+  /** Cari dosen & mahasiswa untuk chat pribadi baru. */
+  async kontak(search: string): Promise<{ tipe: 'M' | 'D'; id: number; nomor: string; nama: string; keterangan: string }[]> {
+    const { data } = await http.get<ApiResponse<{ tipe: 'M' | 'D'; id: number; nomor: string; nama: string; keterangan: string }[]>>('/lms-console/obrolan/kontak', { params: { search } });
+    return data.data;
+  },
+  /** Mulai / buka chat pribadi admin dengan dosen atau mahasiswa → id obrolan. */
+  async mulaiPribadi(lawan: { tipe: 'M' | 'D'; id: number }): Promise<number> {
+    const { data } = await http.post<ApiResponse<{ id: number }>>('/lms-console/obrolan/pribadi', lawan);
+    return data.data.id;
+  },
+  async foto(kunci: string[]): Promise<Record<string, string>> {
+    const { data } = await http.get<ApiResponse<Record<string, string>>>('/lms-console/obrolan/foto', { params: { kunci: kunci.join(',') } });
+    return data.data;
   },
 };

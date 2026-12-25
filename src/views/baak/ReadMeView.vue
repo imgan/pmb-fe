@@ -11,7 +11,7 @@ const bagian: PanduanBagian[] = [
     icon: 'school',
     pengantar: 'Modul BAAK dipakai staf akademik untuk mengelola mahasiswa dan proses akademik, mulai dari peserta PMB yang diterima hingga yudisium.',
     menu: [
-      { judul: 'Dashboard', to: 'baak-dashboard', ringkas: 'Ringkasan data akademik saat masuk ke modul BAAK.' },
+      { judul: 'Dashboard', to: 'baak-dashboard', ringkas: 'Ringkasan data akademik saat masuk ke modul BAAK. Mahasiswa Aktif = mahasiswa yang sudah mengisi KRS periode berjalan; yang belum mengisi KRS dihitung Non Aktif pada Statistik Mahasiswa.' },
       {
         judul: 'Mahasiswa',
         to: 'baak-mahasiswa',
@@ -34,12 +34,36 @@ const bagian: PanduanBagian[] = [
     icon: 'event_note',
     menu: [
       { judul: 'Master Monitoring', to: 'baak-monitoring', ringkas: 'Pantau jadwal perkuliahan per program/kelas. Pilih kelas lalu klik Periksa, kemudian buka detail jadwal.' },
-      { judul: 'Monitoring Kehadiran Dosen', to: 'baak-kehadiran-dosen', ringkas: 'Realisasi kehadiran mengajar dosen per sesi jadwal kuliah. Saring dengan Periksa, atau catat lewat Tambah Data.' },
+      {
+        judul: 'Monitoring Kehadiran Dosen',
+        to: 'baak-kehadiran-dosen',
+        ringkas:
+          'Realisasi kehadiran mengajar dosen per sesi jadwal kuliah. Saring dengan Periksa, atau catat lewat Tambah Data bila dosen lupa mengisi atau ada revisi.',
+        langkah: [
+          'Klik Tambah Data, pilih Jadwal Kuliah. Dosen terisi otomatis dari pengampu jadwal (bisa diganti untuk dosen pengganti).',
+          'Isi Pertemuan Ke. Sistem menyarankan nomor berikutnya dan menampilkan pertemuan yang sudah tercatat. Bila nomornya sudah ada, muncul konfirmasi sebelum disimpan.',
+          'Isi Tanggal Realisasi, Status, serta Uraian/Rincian Materi, lalu Simpan.',
+          'Untuk presensi mahasiswa sesi tersebut, klik tombol Presensi pada barisnya. Pilih Hadir/Izin/Sakit/Alpa per mahasiswa (ada Hadirkan semua dan Sisanya Alpa), isi keterangan bila perlu, lalu klik Simpan Presensi.',
+        ],
+        catatan: [
+          'Daftar mahasiswa di Presensi diambil dari KRS yang disetujui di kelas tersebut.',
+          'Perubahan presensi oleh BAAK tercatat atas nama akun BAAK yang menyimpan.',
+        ],
+      },
       {
         judul: 'Jadwal Kuliah',
         to: 'baak-jadwal-kuliah',
         ringkas: 'Kelola jadwal perkuliahan per kelas dan mata kuliah melalui Tambah Data.',
         catatan: ['Pilihan mata kuliah berasal dari mata kuliah yang diaktifkan prodi di Kurikulum → Matakuliah Aktif.'],
+      },
+      {
+        judul: 'Jadwal Ujian',
+        to: 'baak-jadwal-ujian',
+        ringkas: 'Master Jadwal Ujian UTS/UAS semua prodi. Klik ikon pensil untuk mengisi Status, Sifat, Tanggal, dan Ruangan ujian.',
+        catatan: [
+          'Data sama dengan Prodi → Jadwal Ujian; perubahan dari BAAK langsung terlihat di prodi dan portal dosen.',
+          'Ruangan ujian diisi bebas (teks). Bila dikosongkan, ruangan ujian mengikuti ruangan jadwal kuliah.',
+        ],
       },
       { judul: 'Mata Kuliah', to: 'baak-mata-kuliah', ringkas: 'Mata kuliah per kurikulum yang dipakai saat membuat jadwal. Datanya dikelola prodi di menu Kurikulum.' },
       {

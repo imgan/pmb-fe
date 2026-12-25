@@ -51,7 +51,7 @@ const KETERANGAN: Record<string, string> = {
   [MENU.LMS_TUGAS_MANAGEMENT]: 'Pengumpulan, keterlambatan & penilaian tugas.',
   [MENU.LMS_KUIS_MANAGEMENT]: 'Pengerjaan & rata-rata skor kuis/ujian daring.',
   [MENU.LMS_FORUM_MANAGEMENT]: 'Diskusi dosen & mahasiswa di setiap konten.',
-  [MENU.LMS_PENGUMUMAN_MANAGEMENT]: 'Berita kampus yang tampil di timeline e-learning.',
+  [MENU.LMS_OBROLAN_MANAGEMENT]: 'Pantau obrolan grup kelas & chat pribadi (hanya-baca).',
   [MENU.LMS_LAPORAN_MANAGEMENT]: 'Rekap aktivitas per prodi & per kelas, export Excel.',
 };
 const pintasan = computed(() => menuStore.treeFor('lms').filter((m) => m.code !== MENU.LMS_DASHBOARD && m.path));

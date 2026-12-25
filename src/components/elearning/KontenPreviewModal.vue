@@ -83,16 +83,17 @@ const HURUF = 'ABCDEF';
         <p v-if="detail.tenggat" class="text-body-sm">Batas pengerjaan: {{ formatDateTime(detail.tenggat) }}</p>
         <div v-for="(s, i) in detail.soal" :key="s.id ?? i" class="rounded-lg border border-outline-variant p-4">
           <p class="font-medium mb-2 whitespace-pre-line">{{ i + 1 }}. {{ s.pertanyaan }}</p>
+          <p v-if="s.multiJawaban" class="-mt-1 mb-2 text-label-sm text-on-surface-variant">Jawaban benar lebih dari satu — mahasiswa harus memilih semuanya.</p>
           <div class="space-y-1.5">
             <div
               v-for="(p, j) in s.pilihan"
               :key="j"
               class="flex items-center gap-2 px-3 py-2 rounded-md border text-body-sm"
-              :class="s.jawabanBenar === j ? 'border-[#059669] bg-[#059669]/10' : 'border-outline-variant'"
+              :class="(s.multiJawaban ? (s.jawabanBenarList ?? []).includes(j) : s.jawabanBenar === j) ? 'border-[#059669] bg-[#059669]/10' : 'border-outline-variant'"
             >
               <span class="font-semibold w-5">{{ HURUF[j] }}.</span>
               <span class="flex-1">{{ p }}</span>
-              <span v-if="s.jawabanBenar === j" class="material-symbols-outlined text-[#05603a]" style="font-size: 18px" title="Kunci jawaban">check_circle</span>
+              <span v-if="(s.multiJawaban ? (s.jawabanBenarList ?? []).includes(j) : s.jawabanBenar === j)" class="material-symbols-outlined text-[#05603a]" style="font-size: 18px" title="Kunci jawaban">check_circle</span>
             </div>
           </div>
         </div>

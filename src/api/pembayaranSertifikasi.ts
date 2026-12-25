@@ -11,6 +11,7 @@ export interface PembayaranSertifikasiPayload {
   waktuPelaksanaan?: string | null;
   bayar: number;
   kodeBank?: string | null;
+  akunKasId?: number | null;
   keterangan?: string | null;
   statusSertifikasi?: StatusSertifikasi;
   buktiPembayaran?: string | null;

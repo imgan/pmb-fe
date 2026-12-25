@@ -14,6 +14,8 @@ interface ModuleTile {
   label: string;
   icon: string;
   available: boolean;
+  /** Aplikasi terpisah: tile berupa tautan biasa (mis. Finance), bukan form login di halaman ini. */
+  href?: string;
 }
 
 const modules: ModuleTile[] = [
@@ -22,6 +24,8 @@ const modules: ModuleTile[] = [
   { key: 'sdi', label: 'SDI', icon: 'groups', available: true },
   { key: 'prodi', label: 'Prodi', icon: 'auto_stories', available: true },
   { key: 'keuangan', label: 'Keuangan', icon: 'payments', available: true },
+  // Finance = aplikasi terpisah dengan login sendiri (VITE_FINANCE_URL); tile ini hanya tautan.
+  { key: 'finance', label: 'Finance', icon: 'account_balance', available: true, href: import.meta.env.VITE_FINANCE_URL || 'http://localhost:5174' },
   { key: 'sim', label: 'SIM', icon: 'monitoring', available: true },
   { key: 'admin', label: 'Admin', icon: 'admin_panel_settings', available: true },
   { key: 'dosen', label: 'Dosen', icon: 'co_present', available: true },
@@ -188,12 +192,14 @@ const handleSubmit = async () => {
       <section class="relative w-full pt-2 pb-10 px-4 md:px-12 bg-fixed bg-gradient-to-br from-on-primary-fixed-variant via-primary to-inverse-primary">
         <div class="max-w-5xl mx-auto">
           <div class="flex flex-wrap justify-center gap-4 md:gap-6">
-            <button
+            <component
+              :is="mod.href ? 'a' : 'button'"
               v-for="mod in modules"
               :key="mod.key"
-              type="button"
+              :href="mod.href"
+              :type="mod.href ? undefined : 'button'"
               class="relative w-24 md:w-28 flex flex-col items-center gap-2 group"
-              @click="selectModule(mod)"
+              @click="mod.href ? undefined : selectModule(mod)"
             >
               <div
                 class="w-16 h-16 md:w-20 md:h-20 rounded-xl bg-on-primary/15 border border-on-primary/25 flex items-center justify-center backdrop-blur-sm transition-all group-hover:bg-on-primary/25 group-hover:scale-105"
@@ -208,7 +214,7 @@ const handleSubmit = async () => {
               >
                 Segera Hadir
               </span>
-            </button>
+            </component>
           </div>
         </div>
       </section>

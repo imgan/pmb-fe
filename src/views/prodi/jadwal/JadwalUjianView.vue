@@ -52,6 +52,7 @@ onMounted(async () => {
       :prodi-options="prodiOptions"
       :default-jurusan-id="defaultJurusanId ?? ''"
       :prodi-locked="prodiLocked"
+      ubah-ruangan
     />
   </div>
 </template>

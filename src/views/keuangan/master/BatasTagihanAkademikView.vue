@@ -24,7 +24,7 @@ import { toastSuccess } from '@/utils/swal';
 // KRS minimal 15% dibayar (1 bulan), UTS 50% (3 bulan), lihat nilai / cetak KHS / daftar nilai
 // sementara 100% dari cicilan yang jatuh tempo s/d bulan berjalan. Diatur per prodi.
 type Row = BatasTagihanAkademik & { id: number; prodi: string };
-type Field = { aktif: 'krsAktif' | 'utsAktif' | 'nilaiAktif'; min: 'minBayarKrs' | 'minBayarUts' | 'minBayarNilai' };
+type Field = { aktif: 'krsAktif' | 'utsAktif' | 'uasAktif' | 'nilaiAktif'; min: 'minBayarKrs' | 'minBayarUts' | 'minBayarUas' | 'minBayarNilai' };
 
 const JENIS: { key: JenisCekal; label: string; description: string; field: Field }[] = [
   {
@@ -38,6 +38,12 @@ const JENIS: { key: JenisCekal; label: string; description: string; field: Field
     label: 'Filter Kehadiran UTS',
     description: 'Mahasiswa yang belum mencapai minimal bayar ditandai tidak boleh mengikuti UTS.',
     field: { aktif: 'utsAktif', min: 'minBayarUts' },
+  },
+  {
+    key: 'uas',
+    label: 'Filter Kehadiran UAS (Cetak Kartu UAS)',
+    description: 'Mahasiswa yang belum mencapai minimal bayar tidak bisa mencetak kartu UAS di portal mahasiswa. Kesepakatan: 100% (lunas tagihan semester).',
+    field: { aktif: 'uasAktif', min: 'minBayarUas' },
   },
   {
     key: 'nilai',
@@ -81,6 +87,7 @@ const columns: DataTableColumn[] = [
   { key: 'prodi', label: 'Prodi' },
   { key: 'krs', label: 'Pengisian KRS' },
   { key: 'uts', label: 'Kehadiran UTS' },
+  { key: 'uas', label: 'Kehadiran UAS' },
   { key: 'nilai', label: 'Nilai, KHS & Daftar Nilai Sementara' },
   { key: 'updatedAt', label: 'Terakhir Diubah' },
 ];
@@ -94,7 +101,7 @@ const ruleText = (aktif: boolean, min: number, jenis: JenisCekal) => {
 
 // ---- Form ubah per prodi ----
 const editing = ref<Row | null>(null);
-const form = reactive({ krsAktif: false, minBayarKrs: 0, utsAktif: false, minBayarUts: 0, nilaiAktif: false, minBayarNilai: 0 });
+const form = reactive({ krsAktif: false, minBayarKrs: 0, utsAktif: false, minBayarUts: 0, uasAktif: false, minBayarUas: 100, nilaiAktif: false, minBayarNilai: 0 });
 const formError = ref<string | null>(null);
 const submitting = ref(false);
 
@@ -106,6 +113,8 @@ const openEdit = (row: Row) => {
     minBayarKrs: row.minBayarKrs,
     utsAktif: row.utsAktif,
     minBayarUts: row.minBayarUts,
+    uasAktif: row.uasAktif,
+    minBayarUas: row.minBayarUas,
     nilaiAktif: row.nilaiAktif,
     minBayarNilai: row.minBayarNilai,
   });
@@ -187,6 +196,7 @@ const statusColumns: DataTableColumn[] = [
   { key: 'tunggakanLain', label: 'Tunggakan Lain', align: 'right' },
   { key: 'krs', label: 'KRS', align: 'center' },
   { key: 'uts', label: 'UTS', align: 'center' },
+  { key: 'uas', label: 'UAS', align: 'center' },
   { key: 'nilai', label: 'Nilai/KHS', align: 'center' },
 ];
 const formatRupiah = (n: number) => `Rp ${Math.round(n).toLocaleString('id-ID')}`;
@@ -196,7 +206,7 @@ const formatRupiah = (n: number) => `Rp ${Math.round(n).toLocaleString('id-ID')}
   <div>
     <PageHeader
       title="Batas Tagihan Akademik"
-      subtitle="Alur cekal per prodi: minimal persentase tagihan yang sudah dibayar untuk mengisi KRS, mengikuti UTS, dan melihat nilai."
+      subtitle="Alur cekal per prodi: minimal persentase tagihan yang sudah dibayar untuk mengisi KRS, mengikuti UTS & UAS (cetak kartu ujian), dan melihat nilai."
     />
 
     <section class="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden">
@@ -242,6 +252,7 @@ const formatRupiah = (n: number) => `Rp ${Math.round(n).toLocaleString('id-ID')}
           :options="[
             { value: 'krs', label: 'Pengisian KRS' },
             { value: 'uts', label: 'Kehadiran UTS' },
+            { value: 'uas', label: 'Kehadiran UAS' },
             { value: 'nilai', label: 'Nilai / KHS' },
           ]"
         />

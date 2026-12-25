@@ -38,7 +38,8 @@ const bagian: PanduanBagian[] = [
           'Paket yang masih dipakai tes PMB tidak bisa dihapus.',
         ],
       },
-      { judul: 'Forum Diskusi', to: 'lms-forum', ringkas: 'Percakapan dosen dan mahasiswa pada konten kelas. Admin dapat menghapus komentar.' },
+      { judul: 'Forum Diskusi', to: 'lms-forum', ringkas: 'Percakapan dosen dan mahasiswa pada konten kelas. Admin dapat menghapus komentar.', catatan: ['Medali tertinggi mahasiswa tampil di samping namanya pada komentar.', 'Tautan di komentar bisa diklik dan terbuka di tab baru.'] },
+      { judul: 'Obrolan', to: 'lms-obrolan', ringkas: 'Pantau obrolan grup kelas dan chat pribadi dosen & mahasiswa (hanya-baca). Membukanya tidak menandai pesan sudah dibaca.' },
     ],
   },
   {
@@ -46,7 +47,6 @@ const bagian: PanduanBagian[] = [
     judul: 'Informasi & Laporan',
     icon: 'campaign',
     menu: [
-      { judul: 'Pengumuman', to: 'lms-pengumuman', ringkas: 'Berita kampus yang tampil di portal dan timeline e-learning dosen serta mahasiswa.' },
       { judul: 'Laporan Aktivitas', to: 'lms-laporan', ringkas: 'Rekap e-learning per prodi dan per kelas, dapat diekspor ke Excel.' },
     ],
   },

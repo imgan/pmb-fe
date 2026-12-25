@@ -1,6 +1,7 @@
 import { dosenHttp } from './dosenHttp';
 import { mahasiswaHttp } from './mahasiswaHttp';
 import type { ApiResponse } from '@/types/common';
+import type { BadgeMedali } from './medali';
 import type { BerkasMateri } from './elearning';
 
 // ---------------------------------------------------------------- Jelajah
@@ -85,7 +86,8 @@ export interface ObrolanRingkas {
   keterangan: string;
   kodeMataKuliah?: string;
   ikon?: string | null;
-  lawan?: { tipe: TipePihak; id: number };
+  /** tipe 'A' = admin LMS yang memulai chat pribadi. */
+  lawan?: { tipe: TipePihak | 'A'; id: number };
   terakhir: { isi: string; waktu: string; pengirim: string; dariDosen: boolean } | null;
   belumDibaca: number;
 }
@@ -101,14 +103,29 @@ export interface PesanObrolan {
   isi: string;
   waktu: string;
   saya: boolean;
-  pengirim: { tipe: TipePihak; nomor: string; nama: string };
+  /** tipe 'A' = admin LMS yang ikut obrolan; label = badgenya (mis. Superadmin / Developer); nomor null untuk admin. */
+  pengirim: { tipe: TipePihak | 'A'; id: number; nomor: string | null; nama: string; label?: string | null };
   lampiran: LampiranPesan | null;
   /** true = pesan sudah ditarik pengirimnya (isi & lampiran sudah dihapus). */
   ditarik?: boolean;
+  /** Kutipan pesan yang dibalas (seperti WhatsApp). */
+  balas?: BalasanPesan | null;
+}
+
+export interface BalasanPesan {
+  id: number;
+  nama: string;
+  tipe: TipePihak | 'A';
+  /** true = yang dikutip pesan saya sendiri ("Anda"). */
+  saya: boolean;
+  isi: string;
+  lampiranNama: string | null;
+  ditarik: boolean;
 }
 
 export interface KontakObrolan {
-  tipe: TipePihak;
+  /** 'A' = admin kampus (SUPERADMIN / ADMIN). */
+  tipe: TipePihak | 'A';
   id: number;
   /** NIM / NIDN. */
   nomor: string;
@@ -121,7 +138,7 @@ export interface ObrolanApi {
   list(): Promise<{ obrolan: ObrolanRingkas[]; belumDibaca: number }>;
   belumDibaca(): Promise<number>;
   kontak(): Promise<KontakObrolan[]>;
-  mulaiPribadi(lawan: { tipe: TipePihak; id: number }): Promise<number>;
+  mulaiPribadi(lawan: { tipe: TipePihak | 'A'; id: number }): Promise<number>;
   /**
    * setelah = pesan lebih baru dari id tsb (polling); sebelum = muat pesan lebih lama;
    * dari = id pesan tertua di layar → 'ditarik' berisi id pesan yang ditarik dalam rentang dari..setelah.
@@ -134,7 +151,11 @@ export interface ObrolanApi {
   tarik(id: number, pesanId: number): Promise<void>;
   /** Isi lampiran (data URL). */
   lampiran(id: number, pesanId: number): Promise<{ lampiran: string; nama: string; tipe: string | null }>;
-  kirim(id: number, body: { isi?: string | null; lampiran?: string | null; lampiranNama?: string | null }): Promise<number>;
+  kirim(id: number, body: { isi?: string | null; lampiran?: string | null; lampiranNama?: string | null; balasId?: number | null }): Promise<number>;
+  /** Foto profil (thumbnail data URL) per kunci 'M12' / 'D3'; yang tidak punya foto tidak dicantumkan. */
+  foto(kunci: string[]): Promise<Record<string, string>>;
+  /** Badge medali mahasiswa per kunci 'M12' (yang tanpa medali tidak dicantumkan). */
+  medali(kunci: string[]): Promise<Record<string, BadgeMedali[]>>;
 }
 
 const obrolanApiDari = (http: typeof dosenHttp, dasar: string): ObrolanApi => ({
@@ -168,6 +189,14 @@ const obrolanApiDari = (http: typeof dosenHttp, dasar: string): ObrolanApi => ({
   async kirim(id, body) {
     const { data } = await http.post<ApiResponse<{ id: number }>>(`${dasar}/${id}/pesan`, body);
     return data.data.id;
+  },
+  async medali(kunci) {
+    const { data } = await http.get<ApiResponse<Record<string, BadgeMedali[]>>>(`${dasar}/medali`, { params: { kunci: kunci.join(',') } });
+    return data.data;
+  },
+  async foto(kunci) {
+    const { data } = await http.get<ApiResponse<Record<string, string>>>(`${dasar}/foto`, { params: { kunci: kunci.join(',') } });
+    return data.data;
   },
 });
 

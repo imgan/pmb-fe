@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
 import PageHeader from '@/components/layout/PageHeader.vue';
 import DataTable, { type DataTableColumn } from '@/components/ui/DataTable.vue';
 import Pagination from '@/components/ui/Pagination.vue';
@@ -9,19 +9,21 @@ import SearchInput from '@/components/ui/SearchInput.vue';
 import TextareaInput from '@/components/ui/TextareaInput.vue';
 import DateInput from '@/components/ui/DateInput.vue';
 import RowActions from '@/components/ui/RowActions.vue';
+import PresensiMahasiswaBaakModal from '@/components/baak/PresensiMahasiswaBaakModal.vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue';
 import Modal from '@/components/ui/Modal.vue';
 import StatusBadge from '@/components/ui/StatusBadge.vue';
-import { kehadiranDosenApi, type KehadiranDosenPayload } from '@/api/kehadiranDosen';
+import { kehadiranDosenApi, type KehadiranDosenPayload, type PilihanKehadiranDosen, type PertemuanJadwal } from '@/api/kehadiranDosen';
+import { confirmAction, toastError } from '@/utils/swal';
+import TextInput from '@/components/ui/TextInput.vue';
 import { jadwalKuliahApi } from '@/api/jadwalKuliah';
-import { dosenApi } from '@/api/dosen';
 import { extractErrorMessage } from '@/api/http';
 import { formatDate, toDateInputValue } from '@/utils/format';
 import { useCrudPage } from '@/composables/useCrudPage';
 import { usePermission } from '@/composables/usePermission';
 import { MENU } from '@/constants/menuCodes';
-import type { StatusKehadiranDosen } from '@/types/entities';
+import type { KehadiranDosen, StatusKehadiranDosen } from '@/types/entities';
 
 const { canCreate, canUpdate, canDelete } = usePermission(MENU.KEHADIRAN_DOSEN_MANAGEMENT);
 
@@ -41,6 +43,9 @@ const STATUS_VARIANTS: Record<StatusKehadiranDosen, 'success' | 'warning' | 'dan
 const statusVariant = (status: StatusKehadiranDosen): 'success' | 'warning' | 'danger' | 'neutral' =>
   STATUS_VARIANTS[status] ?? 'neutral';
 
+// Jam realisasi "HH:MM:SS" → "HH.MM".
+const jamRealisasi = (jam: string | null | undefined) => (jam ? jam.slice(0, 5).replace(':', '.') : '');
+
 const programOptions = ref<{ value: string; label: string }[]>([]);
 const selectedProgram = ref('');
 const appliedProgram = ref('');
@@ -50,18 +55,43 @@ const dosenOptions = ref<{ value: number; label: string }[]>([]);
 
 onMounted(async () => {
   try {
-    const kelasList = await jadwalKuliahApi.kelasOptions();
-    programOptions.value = kelasList.map((k) => ({ value: k, label: k }));
+    const kelasList = await jadwalKuliahApi.kelasOptionsDetail();
+    // Label informatif: "F26 — D3 Farmasi · 8 MK" (nilai filter tetap kode kelas).
+    programOptions.value = kelasList.map((k) => ({
+      value: k.kelas,
+      label: k.prodi ? `${k.kelas} — ${k.prodi} · ${k.jumlahMk} MK` : `${k.kelas} · ${k.jumlahMk} MK`,
+    }));
   } catch {
     programOptions.value = [];
   }
-  const [jadwalResult, dosenResult] = await Promise.all([
-    jadwalKuliahApi.list({ limit: 200 }),
-    dosenApi.list({ limit: 200 }),
-  ]);
-  jadwalOptions.value = jadwalResult.data.map((j) => ({ value: j.id, label: `${j.kelas} - ${j.kodeMataKuliah} - ${j.namaMataKuliah}` }));
-  dosenOptions.value = dosenResult.data.map((d) => ({ value: d.id, label: d.namaLengkap }));
+  try {
+    // Endpoint khusus form: peran BAAK tidak punya akses daftar Master Dosen (dulu 403 → pilihan jadwal & dosen tidak lengkap).
+    const pilihan = await kehadiranDosenApi.pilihan();
+    jadwalSemua.value = pilihan.jadwal;
+    dosenOptions.value = pilihan.dosen.map((d) => ({ value: d.id, label: d.gelar ? `${d.namaLengkap}, ${d.gelar}` : d.namaLengkap }));
+    susunJadwalOptions();
+  } catch (err) {
+    toastError(extractErrorMessage(err, 'Gagal memuat pilihan jadwal & dosen'));
+  }
 });
+
+const jadwalSemua = ref<PilihanKehadiranDosen['jadwal']>([]);
+/** Jadwal kelas yang sedang difilter (mis. A26) ditaruh paling atas. */
+const susunJadwalOptions = () => {
+  const kelas = appliedProgram.value;
+  jadwalOptions.value = [...jadwalSemua.value]
+    .sort((a, b) => Number(b.kelas === kelas) - Number(a.kelas === kelas))
+    .map((j) => ({ value: j.id, label: `${j.kelas} - ${j.kodeMataKuliah} - ${j.namaMataKuliah}` }));
+};
+watch(appliedProgram, susunJadwalOptions);
+
+// ---- Presensi mahasiswa (input / revisi oleh BAAK) ----
+const presensiOpen = ref(false);
+const presensiTarget = ref<KehadiranDosen | null>(null);
+const bukaPresensi = (item: KehadiranDosen) => {
+  presensiTarget.value = item;
+  presensiOpen.value = true;
+};
 
 const {
   items,
@@ -112,6 +142,7 @@ interface FormState {
   jadwalKuliahId: number | '';
   dosenId: number | '';
   tanggalRealisasi: string;
+  pertemuanKe: string;
   status: StatusKehadiranDosen;
   uraian: string;
   keterangan: string;
@@ -121,6 +152,7 @@ const emptyForm = (): FormState => ({
   jadwalKuliahId: '',
   dosenId: '',
   tanggalRealisasi: '',
+  pertemuanKe: '',
   status: 'HADIR',
   uraian: '',
   keterangan: '',
@@ -131,6 +163,45 @@ const formError = ref<string | null>(null);
 const errors = reactive<Record<string, string>>({});
 const submitting = ref(false);
 
+// Pilih jadwal → dosen terisi otomatis (koordinator / pengampu pertama) bila kolom dosen masih kosong;
+// pilihan dosen yang sudah ada (mis. dosen pengganti saat edit) tidak ditimpa.
+watch(
+  () => form.jadwalKuliahId,
+  (id) => {
+    const j = jadwalSemua.value.find((x) => x.id === Number(id));
+    if (j?.dosenIds.length && !form.dosenId) form.dosenId = j.dosenIds[0]!;
+    muatPertemuan();
+  }
+);
+
+// ---- Pertemuan ke ----
+// Pertemuan yang sudah tercatat di jadwal terpilih; saran = nomor terbesar + 1 (hanya saat tambah / belum diisi manual).
+const pertemuanList = ref<PertemuanJadwal[]>([]);
+const pertemuanOtomatis = ref(false);
+const muatPertemuan = async () => {
+  const id = Number(form.jadwalKuliahId);
+  pertemuanList.value = [];
+  if (!id) return;
+  try {
+    const list = await kehadiranDosenApi.pertemuanJadwal(id);
+    if (Number(form.jadwalKuliahId) !== id) return; // jadwal sudah diganti lagi
+    pertemuanList.value = list;
+    if (!editingItem.value && (!form.pertemuanKe || pertemuanOtomatis.value)) {
+      const maks = Math.max(0, ...list.map((p) => p.pertemuanKe ?? 0));
+      form.pertemuanKe = String(Math.min(maks + 1, 32));
+      pertemuanOtomatis.value = true;
+    }
+  } catch {
+    /* saran opsional */
+  }
+};
+const onPertemuanInput = () => (pertemuanOtomatis.value = false);
+const pertemuanLain = computed(() => pertemuanList.value.filter((p) => p.id !== editingItem.value?.id));
+const ringkasPertemuan = computed(() => {
+  const n = [...new Set(pertemuanLain.value.map((p) => p.pertemuanKe).filter((x): x is number => !!x))].sort((a, b) => a - b);
+  return n.length ? `Sudah tercatat: pertemuan ${n.join(', ')}` : 'Belum ada pertemuan tercatat';
+});
+
 watch(
   () => [isFormOpen.value, editingItem.value] as const,
   ([open, editing]) => {
@@ -138,10 +209,20 @@ watch(
     Object.keys(errors).forEach((k) => delete errors[k]);
     formError.value = null;
     Object.assign(form, emptyForm());
+    pertemuanOtomatis.value = false;
     if (editing) {
+      // Jadwal/dosen data ini bisa di luar daftar pilihan (mis. tahun ajaran lain): tambahkan supaya tetap tampil.
+      const j = editing.jadwalKuliah;
+      if (j && !jadwalOptions.value.some((o) => o.value === editing.jadwalKuliahId)) {
+        jadwalOptions.value = [{ value: editing.jadwalKuliahId, label: `${j.kelas} - ${j.kodeMataKuliah} - ${j.namaMataKuliah}` }, ...jadwalOptions.value];
+      }
+      if (editing.dosen && !dosenOptions.value.some((o) => o.value === editing.dosenId)) {
+        dosenOptions.value = [{ value: editing.dosenId, label: editing.dosen.namaLengkap }, ...dosenOptions.value];
+      }
       form.jadwalKuliahId = editing.jadwalKuliahId;
       form.dosenId = editing.dosenId;
       form.tanggalRealisasi = toDateInputValue(editing.tanggalRealisasi);
+      form.pertemuanKe = editing.pertemuanKe ? String(editing.pertemuanKe) : '';
       form.status = editing.status;
       form.uraian = editing.uraian ?? '';
       form.keterangan = editing.keterangan ?? '';
@@ -155,7 +236,23 @@ const handleSubmit = async () => {
   if (!form.jadwalKuliahId) errors.jadwalKuliahId = 'Jadwal kuliah wajib dipilih';
   if (!form.dosenId) errors.dosenId = 'Dosen wajib dipilih';
   if (!form.tanggalRealisasi) errors.tanggalRealisasi = 'Tanggal realisasi wajib diisi';
+  const pertemuanKe = Number(form.pertemuanKe);
+  if (!Number.isInteger(pertemuanKe) || pertemuanKe < 1 || pertemuanKe > 32) errors.pertemuanKe = 'Pertemuan ke wajib diisi (1–32)';
   if (Object.keys(errors).length > 0) return;
+
+  // Pertemuan yang sama sudah ada di jadwal ini → minta konfirmasi dulu (data dimuat ulang supaya terbaru).
+  await muatPertemuan();
+  const sama = pertemuanLain.value.filter((p) => p.pertemuanKe === pertemuanKe);
+  if (sama.length) {
+    const detail = sama.map((p) => `${formatDate(p.tanggalRealisasi)}${p.dosen ? ` oleh ${p.dosen}` : ''}`).join('; ');
+    const lanjut = await confirmAction({
+      title: `Pertemuan ${pertemuanKe} sudah ada`,
+      text: `Jadwal ini sudah punya data pertemuan ${pertemuanKe} (${detail}). Tetap simpan sebagai pertemuan ${pertemuanKe}?`,
+      confirmLabel: 'Ya, lanjutkan',
+      danger: false,
+    });
+    if (!lanjut) return;
+  }
 
   submitting.value = true;
   formError.value = null;
@@ -164,6 +261,7 @@ const handleSubmit = async () => {
       jadwalKuliahId: Number(form.jadwalKuliahId),
       dosenId: Number(form.dosenId),
       tanggalRealisasi: form.tanggalRealisasi,
+      pertemuanKe,
       status: form.status,
       uraian: form.uraian.trim() || null,
       keterangan: form.keterangan.trim() || null,
@@ -224,14 +322,40 @@ const handleSubmit = async () => {
         @sort="handleSort"
       >
         <template #cell-dosen="{ item }">{{ item.dosen?.namaLengkap ?? '-' }}</template>
-        <template #cell-tanggalRealisasi="{ item }">{{ formatDate(item.tanggalRealisasi) }}</template>
+        <template #cell-tanggalRealisasi="{ item }">
+          <div class="space-y-0.5 max-w-sm">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span v-if="item.pertemuanKe" class="px-1.5 py-0.5 rounded bg-primary-container text-on-primary-container text-label-sm font-semibold">Pertemuan {{ item.pertemuanKe }}</span>
+              <span class="font-medium text-on-surface">{{ formatDate(item.tanggalRealisasi) }}</span>
+              <span v-if="item.jamMasuk || item.jamKeluar" class="text-label-sm text-on-surface-variant">
+                {{ jamRealisasi(item.jamMasuk) }}<template v-if="item.jamKeluar">–{{ jamRealisasi(item.jamKeluar) }}</template><template v-else> (berlangsung)</template>
+              </span>
+            </div>
+            <p v-if="item.uraian" class="text-body-sm text-on-surface break-words">
+              <span class="text-on-surface-variant">Materi:</span> {{ item.uraian }}
+            </p>
+            <p v-if="item.keterangan" class="text-label-sm text-on-surface-variant italic break-words">{{ item.keterangan }}</p>
+            <p v-if="!item.uraian && !item.keterangan" class="text-label-sm text-on-surface-variant">Belum ada uraian materi</p>
+          </div>
+        </template>
         <template #cell-status="{ item }">
           <StatusBadge :label="statusLabel(item.status)" :variant="statusVariant(item.status)" />
         </template>
         <template #cell-mataKuliah="{ item }">{{ item.jadwalKuliah?.namaMataKuliah ?? '-' }}</template>
         <template #cell-kelas="{ item }">{{ item.jadwalKuliah?.kelas ?? '-' }}</template>
         <template #actions="{ item }">
-          <RowActions :can-update="canUpdate" :can-delete="canDelete" @edit="openEdit(item)" @delete="requestDelete(item)" />
+          <div class="flex items-center justify-end gap-1">
+            <button
+              type="button"
+              class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-label-sm font-medium text-primary hover:bg-primary-container/40"
+              title="Isi / revisi presensi mahasiswa pertemuan ini"
+              @click="bukaPresensi(item)"
+            >
+              <span class="material-symbols-outlined" style="font-size: 18px">groups</span>
+              Presensi
+            </button>
+            <RowActions :can-update="canUpdate" :can-delete="canDelete" @edit="openEdit(item)" @delete="requestDelete(item)" />
+          </div>
         </template>
       </DataTable>
 
@@ -264,7 +388,16 @@ const handleSubmit = async () => {
           :options="dosenOptions"
           :error="errors.dosenId"
         />
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <TextInput
+            v-model="form.pertemuanKe"
+            type="number"
+            label="Pertemuan Ke"
+            required
+            :error="errors.pertemuanKe"
+            :hint="form.jadwalKuliahId ? ringkasPertemuan : 'Pilih jadwal kuliah dulu'"
+            @update:model-value="onPertemuanInput"
+          />
           <DateInput v-model="form.tanggalRealisasi" label="Tanggal Realisasi" required :error="errors.tanggalRealisasi" />
           <SelectInput v-model="form.status" label="Status" :options="STATUS_OPTIONS" />
         </div>
@@ -285,5 +418,7 @@ const handleSubmit = async () => {
       @confirm="confirmDelete"
       @cancel="cancelDelete"
     />
+
+    <PresensiMahasiswaBaakModal v-model="presensiOpen" :kehadiran="presensiTarget" :boleh-ubah="canUpdate" />
   </div>
 </template>

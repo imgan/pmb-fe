@@ -59,6 +59,9 @@ const tampil = computed(() => {
 const tertutup = reactive(new Set<string>());
 const kunci = (pid: number, kid: number) => `${pid}-${kid}`;
 const toggle = (k: string) => (tertutup.has(k) ? tertutup.delete(k) : tertutup.add(k));
+// Satu semester juga bisa dilipat seluruhnya lewat caret di sebelah nama periode (default terbuka).
+const periodeTertutup = reactive(new Set<number>());
+const togglePeriode = (id: number) => (periodeTertutup.has(id) ? periodeTertutup.delete(id) : periodeTertutup.add(id));
 
 const JENIS: Record<JenisKonten, { label: string; icon: string; cls: string }> = {
   MATERI: { label: 'Materi', icon: 'library_books', cls: 'bg-[#2563eb]/10 text-[#1e40af]' },
@@ -152,8 +155,20 @@ const keterangan = (c: ItemRiwayat) => {
 
       <!-- Per periode -->
       <section v-for="p in tampil" v-else :key="p.id" class="mb-8">
-        <div class="flex flex-wrap items-end gap-3 mb-3">
-          <h2 class="text-headline-sm font-semibold text-on-surface">{{ p.nama }}</h2>
+        <div class="flex flex-wrap items-center gap-3 mb-3">
+          <button
+            type="button"
+            class="flex items-center gap-1 -ml-1 pl-1 pr-2 py-0.5 rounded-md hover:bg-surface-container-low"
+            :aria-expanded="!periodeTertutup.has(p.id)"
+            :title="periodeTertutup.has(p.id) ? 'Tampilkan mata kuliah' : 'Sembunyikan mata kuliah'"
+            @click="togglePeriode(p.id)"
+          >
+            <h2 class="text-headline-sm font-semibold text-on-surface">{{ p.nama }}</h2>
+            <span class="material-symbols-outlined text-on-surface-variant transition-transform" :class="{ '-rotate-90': periodeTertutup.has(p.id) }">
+              expand_more
+            </span>
+          </button>
+          <span v-if="periodeTertutup.has(p.id)" class="text-label-sm text-on-surface-variant">{{ p.kelas.length }} mata kuliah</span>
           <span v-if="p.aktif" class="px-2 py-0.5 rounded-full bg-primary-container text-on-primary-container text-label-sm">Semester berjalan</span>
           <p class="ml-auto text-body-sm text-on-surface-variant">
             {{ p.ringkasan.selesai }}/{{ p.ringkasan.jumlah }} konten selesai ({{ persen(p.ringkasan) }}%)
@@ -161,7 +176,7 @@ const keterangan = (c: ItemRiwayat) => {
           </p>
         </div>
 
-        <div class="space-y-3">
+        <div v-if="!periodeTertutup.has(p.id)" class="space-y-3">
           <article v-for="k in p.kelas" :key="k.jadwalKuliahId" class="rounded-xl border border-outline-variant bg-surface-container-lowest overflow-hidden">
             <button
               type="button"

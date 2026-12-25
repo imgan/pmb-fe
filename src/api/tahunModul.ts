@@ -26,4 +26,12 @@ const buatApi = (modul: ModulTahun) => {
 
 export const tahunPmbApi = buatApi('pmb');
 export const tahunKeuanganApi = buatApi('keuangan');
-export const tahunModulApi = (modul: ModulTahun) => (modul === 'pmb' ? tahunPmbApi : tahunKeuanganApi);
+// Satu API per modul (tiap tab Modul Admin › Tahun punya endpoint & tabel sendiri).
+const API_PER_MODUL: Record<ModulTahun, ReturnType<typeof buatApi>> = {
+  pmb: tahunPmbApi,
+  keuangan: tahunKeuanganApi,
+  frs: buatApi('frs'),
+  'ta-skripsi': buatApi('ta-skripsi'),
+  sp: buatApi('sp'),
+};
+export const tahunModulApi = (modul: ModulTahun) => API_PER_MODUL[modul];

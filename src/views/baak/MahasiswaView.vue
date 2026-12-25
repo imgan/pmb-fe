@@ -125,8 +125,21 @@ const columns: DataTableColumn[] = [
   { key: 'golonganKelas', label: 'Golongan Kelas', sortable: true },
   { key: 'alamat', label: 'Alamat' },
   { key: 'tahunMasuk', label: 'Tahun Masuk', align: 'center', sortable: true },
+  { key: 'mobile', label: 'Mobile', align: 'center' },
   { key: 'isActive', label: 'Status', align: 'center', sortable: true },
 ];
+
+// Kolom "Mobile": Ya bila mahasiswa pernah login dari aplikasi; tooltip memberi detail waktu/perangkat.
+const waktuSingkat = (iso?: string | null) =>
+  iso ? new Date(iso).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : null;
+const mobileTooltip = (item: Mahasiswa): string => {
+  const baris = [
+    item.mobileLoginAt ? `Pakai aplikasi mobile · login terakhir ${waktuSingkat(item.mobileLoginAt)}` : item.lastLoginAt ? `Baru login via web · terakhir ${waktuSingkat(item.lastLoginAt)}` : 'Belum pernah login',
+    item.lastLoginDevice ? `Perangkat: ${item.lastLoginDevice}` : null,
+    item.lastLoginIp ? `IP: ${item.lastLoginIp}` : null,
+  ];
+  return baris.filter(Boolean).join('\n');
+};
 
 // ---- Ubah data mahasiswa ----
 const form = reactive({
@@ -580,6 +593,13 @@ const confirmResetPassword = async () => {
         <template #cell-tahunMasuk="{ item }">
           {{ item.tahunMasuk }}
           <span v-if="item.tahunAjaran" class="block text-label-sm text-on-surface-variant">{{ formatTahunAjaran(item.tahunAjaran) }}</span>
+        </template>
+        <template #cell-mobile="{ item }">
+          <span :title="mobileTooltip(item)" class="inline-flex flex-col items-center gap-0.5">
+            <StatusBadge :label="item.mobileLoginAt ? 'Ya' : 'Tidak'" :variant="item.mobileLoginAt ? 'success' : 'neutral'" />
+            <span v-if="item.lastLoginDevice" class="text-label-sm text-on-surface-variant max-w-40 truncate">{{ item.lastLoginDevice }}</span>
+            <span v-if="item.lastLoginIp" class="text-label-sm text-on-surface-variant">IP {{ item.lastLoginIp }}</span>
+          </span>
         </template>
         <template #cell-isActive="{ item }">
           <StatusBadge :label="item.isActive ? 'Aktif' : 'Non-aktif'" :variant="item.isActive ? 'success' : 'neutral'" />

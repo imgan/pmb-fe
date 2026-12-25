@@ -7,6 +7,7 @@ import PageSizeSelect from '@/components/ui/PageSizeSelect.vue';
 import SearchInput from '@/components/ui/SearchInput.vue';
 import SearchableSelect from '@/components/ui/SearchableSelect.vue';
 import TextInput from '@/components/ui/TextInput.vue';
+import AkunKasSelect from '@/components/keuangan/AkunKasSelect.vue';
 import DateInput from '@/components/ui/DateInput.vue';
 import AppButton from '@/components/ui/AppButton.vue';
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue';
@@ -76,7 +77,7 @@ interface FormState {
   tanggalBayar: string;
   noBukti: string;
   nominal: number | null;
-  kodeBank: string;
+  akunKasId: number | null;
   keterangan: string;
 }
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -87,7 +88,7 @@ const emptyForm = (): FormState => ({
   tanggalBayar: todayIso(),
   noBukti: '',
   nominal: null,
-  kodeBank: '',
+  akunKasId: null,
   keterangan: '',
 });
 const form = reactive(emptyForm());
@@ -123,6 +124,7 @@ const handleSubmit = async () => {
   if (!form.periode) errors.periode = 'Periode wajib diisi';
   if (!form.tanggalBayar) errors.tanggalBayar = 'Tanggal bayar wajib diisi';
   if (!form.noBukti.trim()) errors.noBukti = 'No bukti wajib diisi';
+  if (!form.akunKasId) errors.akunKasId = 'Akun kas/bank tujuan wajib dipilih';
   if (!form.nominal || form.nominal <= 0) errors.nominal = 'Nominal wajib diisi';
   if (Object.keys(errors).length > 0) return;
 
@@ -138,7 +140,7 @@ const handleSubmit = async () => {
       tanggalBayar: form.tanggalBayar,
       noBukti: form.noBukti.trim(),
       nominal: Number(form.nominal),
-      kodeBank: form.kodeBank.trim() || null,
+      akunKasId: form.akunKasId,
       keterangan: form.keterangan.trim() || null,
     };
     await perpanjanganTaSkripsiApi.create(payload);
@@ -242,7 +244,7 @@ const handleDelete = async () => {
           <p v-if="errors.nominal" class="mt-1 text-label-sm text-error">{{ errors.nominal }}</p>
           <p v-else class="mt-1 text-label-sm text-on-surface-variant">Terisi otomatis dari Master Tarif TA/Skripsi jika tersedia.</p>
         </label>
-        <TextInput v-model="form.kodeBank" label="Kode Bank" placeholder="mis. BCA, BRI" />
+        <AkunKasSelect v-model="form.akunKasId" :error="errors.akunKasId" />
         <TextInput v-model="form.keterangan" label="Keterangan" />
       </form>
       <template #footer>

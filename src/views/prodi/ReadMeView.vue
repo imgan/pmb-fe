@@ -11,7 +11,7 @@ const bagian: PanduanBagian[] = [
     icon: 'dashboard',
     pengantar: 'Modul Prodi dipakai kaprodi dan staf program studi. Sebagian data dipakai bersama BAAK, sehingga perubahannya saling terlihat.',
     menu: [
-      { judul: 'Beranda', to: 'prodi-dashboard', ringkas: 'Ringkasan kondisi program studi saat masuk ke modul.' },
+      { judul: 'Beranda', to: 'prodi-dashboard', ringkas: 'Ringkasan kondisi program studi saat masuk ke modul. Mahasiswa Aktif = mahasiswa yang sudah mengisi KRS periode berjalan; yang belum mengisi KRS dihitung Non Aktif pada Statistik Mahasiswa.' },
       { judul: 'Master Lulusan', to: 'prodi-lulusan', ringkas: 'Data mahasiswa yang telah dinyatakan lulus (yudisium).' },
       { judul: 'Yudisium', to: 'prodi-yudisium', ringkas: 'Data kelulusan mahasiswa di program studi ini. Klik Periksa untuk menampilkan data, lalu Update untuk mengubah.' },
     ],
@@ -73,7 +73,17 @@ const bagian: PanduanBagian[] = [
     menu: [
       { judul: 'E-learning', to: 'prodi-e-learning', ringkas: 'Pemantauan e-learning kelas di program studi.' },
       { judul: 'Mata Kuliah', to: 'prodi-perkuliahan-mata-kuliah', ringkas: 'Mata kuliah aktif pada tahun akademik terpilih beserta RPS-nya.' },
-      { judul: 'Kelas Kuliah', to: 'prodi-kelas-kuliah', ringkas: 'Kelas kuliah per tahun akademik beserta komposisi nilai kelas.' },
+      {
+        judul: 'Kelas Kuliah',
+        to: 'prodi-kelas-kuliah',
+        ringkas: 'Kelas kuliah per tahun akademik beserta komposisi nilai kelas, presensi, jadwal ujian, rekap kuesioner, RPS, dan kontrak perkuliahan.',
+        langkah: [
+          'Buka detail kelas, lalu pilih tab di menu samping (Detail Kelas, Dosen Pengajar, Peserta Kelas, Kontrak Kuliah, dst.).',
+          'Tab Kontrak Kuliah menampilkan status kontrak kelas: Sudah diunggah (dengan waktu unggah) atau Belum diunggah.',
+          'Klik Lihat untuk membuka kontrak di popup yang bisa di-scroll, atau Unduh untuk menyimpan filenya.',
+        ],
+        catatan: ['Kontrak kuliah diunggah oleh dosen pengampu dari portal dosen; Prodi hanya bisa melihat dan mengunduh.'],
+      },
       { judul: 'Aktivitas & Prestasi', to: 'prodi-aktivitas-prestasi', ringkas: 'Data aktivitas dan prestasi mahasiswa program studi.' },
     ],
   },

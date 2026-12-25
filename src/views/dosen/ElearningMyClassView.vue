@@ -42,12 +42,16 @@ const tampil = computed(() => {
 
 <template>
   <div>
-    <PageHeader title="My Class" :subtitle="`Kelas yang Anda ampu${tahunAkademik ? ` — TA ${tahunAkademik.label}` : ''}. Pilih kelas untuk mengelola materi, video, dan kuis.`" />
+    <PageHeader
+      title="My Class"
+      :subtitle="`Kelas yang Anda ampu ${tahunAkademik ? `— TA ${tahunAkademik.label}` : kelas[0]?.tahunAjaran ? `semester aktif — TA ${kelas[0].tahunAjaran}` : 'semester aktif'}. Pilih kelas untuk mengelola materi, video, dan kuis. Kelas semester sebelumnya ada di Riwayat Kelas.`"
+    />
     <ElearningShell>
       <div v-if="error" class="mb-4 px-3 py-2 rounded-md bg-error-container text-on-error-container text-body-sm">{{ error }}</div>
       <div v-if="loading" class="p-8 text-center text-body-sm text-on-surface-variant">Memuat kelas...</div>
       <div v-else-if="!kelas.length" class="p-8 text-center text-body-sm text-on-surface-variant bg-surface-container-lowest border border-outline-variant rounded-lg">
         Anda belum mengampu kelas pada tahun akademik ini.
+        <RouterLink :to="{ name: 'dosen-elearning-riwayat' }" class="block mt-2 text-primary hover:underline">Lihat kelas semester sebelumnya di Riwayat Kelas</RouterLink>
       </div>
       <template v-else>
         <div class="mb-4 flex flex-col sm:flex-row sm:items-center gap-3">

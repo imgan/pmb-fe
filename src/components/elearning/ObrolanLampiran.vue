@@ -8,7 +8,7 @@ import { toastError } from '@/utils/swal';
  * Lampiran satu pesan obrolan: gambar dimuat otomatis (dan disimpan di cache selama halaman terbuka) lalu tampil sebagai
  * pratinjau; file lain tampil sebagai kartu nama + ukuran dengan tombol unduh.
  */
-const props = defineProps<{ api: ObrolanApi; obrolanId: number; pesanId: number; lampiran: LampiranPesan; saya: boolean }>();
+const props = defineProps<{ api: Pick<ObrolanApi, 'lampiran'>; obrolanId: number; pesanId: number; lampiran: LampiranPesan; saya: boolean }>();
 
 const cache = (globalThis as unknown as { __lampiranObrolan?: Map<number, string> }).__lampiranObrolan ?? new Map<number, string>();
 (globalThis as unknown as { __lampiranObrolan?: Map<number, string> }).__lampiranObrolan = cache;

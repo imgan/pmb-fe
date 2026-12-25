@@ -6,11 +6,30 @@ import { useKampusStore } from '@/stores/kampus';
 import DosenProfileSettingsModal from '@/components/layout/DosenProfileSettingsModal.vue';
 import NotifikasiBell from '@/components/layout/NotifikasiBell.vue';
 import RingkasanDosenModal from '@/components/elearning/RingkasanDosenModal.vue';
+import PanduanDosenModal from '@/components/dosen/PanduanDosenModal.vue';
 import { RINGKASAN_DOSEN_KEY } from '@/api/elearning';
 import { dosenTahunAkademikStorage } from '@/api/dosenHttp';
+import { dosenAuthApi } from '@/api/dosenAuth';
 
 // Tahun akademik pilihan Profil → Setting Tahun Akademik (berubah lewat reload halaman).
 const tahunAkademikTerpilih = dosenTahunAkademikStorage.get();
+
+// Penanda "sedang melihat semester lama": pilihan tersimpan bukan tahun ajaran aktif (mis. setelah pergantian
+// semester). Tanpa pilihan, portal otomatis memakai tahun ajaran aktif.
+const tahunAktifLabel = ref<string | null>(null);
+const cekTahunAkademik = async () => {
+  if (!tahunAkademikTerpilih) return;
+  try {
+    const aktif = (await dosenAuthApi.listTahunAkademik()).find((t) => t.isActive);
+    if (aktif && aktif.id !== tahunAkademikTerpilih.id) tahunAktifLabel.value = aktif.label;
+  } catch {
+    /* penanda opsional: abaikan galat */
+  }
+};
+const kembaliKeTahunAktif = () => {
+  dosenTahunAkademikStorage.set(null);
+  window.location.reload();
+};
 
 interface NavChild {
   name: string;
@@ -75,10 +94,12 @@ const router = useRouter();
 const openGroup = ref<string | null>(null);
 const mobileOpen = ref(false);
 const isProfileOpen = ref(false);
+const panduanRef = ref<InstanceType<typeof PanduanDosenModal> | null>(null);
 
 // Popup "Ringkasan Minggu Ini" (jadwal & tugas) — sekali setelah login.
 const ringkasanOpen = ref(false);
 onMounted(() => {
+  cekTahunAkademik();
   try {
     if (sessionStorage.getItem(RINGKASAN_DOSEN_KEY)) {
       sessionStorage.removeItem(RINGKASAN_DOSEN_KEY);
@@ -159,6 +180,14 @@ const handleLogout = () => {
           </button>
           <button
             type="button"
+            class="flex items-center justify-center w-9 h-9 rounded-md hover:bg-on-primary/10 transition-colors"
+            title="Panduan dosen"
+            @click="panduanRef?.buka()"
+          >
+            <span class="material-symbols-outlined" style="font-size: 22px">help</span>
+          </button>
+          <button
+            type="button"
             class="flex items-center gap-1 px-3 py-1.5 rounded-md border border-on-primary/40 hover:bg-on-primary/10 transition-colors text-label-sm"
             @click="handleLogout"
           >
@@ -224,11 +253,24 @@ const handleLogout = () => {
     </nav>
     </div>
 
+    <div v-if="tahunAktifLabel" class="bg-[#fff4d6] border-b border-[#f0c36d] text-[#5c3d00]">
+      <div class="max-w-screen-2xl mx-auto px-4 md:px-8 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-body-sm">
+        <span class="material-symbols-outlined" style="font-size: 20px">history</span>
+        <span>
+          Anda sedang melihat data semester lama: <b>TA {{ tahunAkademikTerpilih?.label }}</b>. Tahun ajaran aktif sekarang <b>{{ tahunAktifLabel }}</b>.
+        </span>
+        <button type="button" class="sm:ml-auto px-3 py-1 rounded-md bg-[#7a5200] text-white text-label-md hover:opacity-90" @click="kembaliKeTahunAktif">
+          Kembali ke tahun aktif
+        </button>
+      </div>
+    </div>
+
     <main class="flex-1 max-w-screen-2xl w-full mx-auto p-4 md:p-8">
       <RouterView />
     </main>
 
     <DosenProfileSettingsModal v-model="isProfileOpen" />
+    <PanduanDosenModal ref="panduanRef" />
     <RingkasanDosenModal v-if="ringkasanOpen" v-model="ringkasanOpen" />
   </div>
 </template>

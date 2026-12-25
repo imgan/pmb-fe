@@ -18,6 +18,11 @@ export const mahasiswaAuthApi = {
     const { data } = await mahasiswaHttp.post<ApiResponse<MahasiswaLoginResult>>('/mahasiswa-portal/login', payload);
     return data.data;
   },
+  /** Reset password mandiri: NIM + tanggal lahir atau NIK KTP; bila cocok password kembali ke NIM. */
+  async resetPassword(payload: { nim: string; tanggalLahir?: string; nik?: string }): Promise<string> {
+    const { data } = await mahasiswaHttp.post<ApiResponse<null>>('/mahasiswa-portal/reset-password', payload);
+    return data.message;
+  },
   async me(): Promise<Mahasiswa> {
     const { data } = await mahasiswaHttp.get<ApiResponse<Mahasiswa>>('/mahasiswa-portal/me');
     return data.data;

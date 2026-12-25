@@ -3,7 +3,7 @@ import { mahasiswaHttp } from './mahasiswaHttp';
 import type { ApiResponse } from '@/types/common';
 
 /** Lonceng notifikasi portal Dosen & Mahasiswa (chat, komentar, tugas, konten baru, nilai). */
-export type TipeNotifikasi = 'CHAT' | 'KOMENTAR' | 'TUGAS' | 'KONTEN' | 'NILAI';
+export type TipeNotifikasi = 'CHAT' | 'KOMENTAR' | 'TUGAS' | 'KONTEN' | 'NILAI' | 'MEDALI';
 export interface Notifikasi {
   kunci: string;
   tipe: TipeNotifikasi;
