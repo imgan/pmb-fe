@@ -29,11 +29,14 @@ onMounted(async () => {
   }
 });
 
-const timeline = computed(() => {
-  const urut = [...konten.value].sort((a, c) => new Date(c.createdAt).getTime() - new Date(a.createdAt).getTime());
-  return props.batas ? urut.slice(0, props.batas) : urut;
-});
-const terpotong = computed(() => !!props.batas && konten.value.length > props.batas);
+// Tampil `batas` dulu; "Tampilkan lebih banyak" menambah `batas` lagi sampai postingan pertama.
+const tambahan = ref(0);
+const urut = computed(() => [...konten.value].sort((a, c) => new Date(c.createdAt).getTime() - new Date(a.createdAt).getTime()));
+const timeline = computed(() => (props.batas ? urut.value.slice(0, props.batas + tambahan.value) : urut.value));
+const sisa = computed(() => urut.value.length - timeline.value.length);
+const tampilkanLagi = () => {
+  tambahan.value += props.batas ?? 0;
+};
 
 const bukaKonten = (k: KontenMahasiswa) => router.push({ name: 'mahasiswa-elearning-kelas', params: { id: k.jadwalKuliahId }, query: { konten: k.id } });
 const inisialSaya = computed(() => authStore.mahasiswa?.namaLengkap ?? null);
@@ -62,9 +65,16 @@ const inisialSaya = computed(() => authStore.mahasiswa?.namaLengkap ?? null);
         :inisial-saya="inisialSaya"
         @buka="bukaKonten(k)"
       />
-      <div v-if="terpotong" class="text-center">
-        <RouterLink :to="{ name: 'mahasiswa-elearning-timeline' }" class="text-label-md font-semibold text-primary hover:underline">Lihat timeline lengkap →</RouterLink>
+      <div v-if="sisa > 0" class="text-center">
+        <button
+          type="button"
+          class="px-4 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-label-md font-semibold text-primary hover:border-primary transition"
+          @click="tampilkanLagi"
+        >
+          Tampilkan lebih banyak ({{ sisa }} lagi)
+        </button>
       </div>
+      <div v-else-if="batas && urut.length > batas" class="text-center text-label-sm text-on-surface-variant">Sudah sampai postingan pertama.</div>
     </div>
   </div>
 </template>

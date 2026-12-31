@@ -40,13 +40,16 @@ const load = async () => {
 onMounted(load);
 
 // ---- Timeline beranda: konten kelas, terbaru di atas ----
-const BATAS_TIMELINE = 15;
-const timeline = computed(() =>
+// Tampil 15 dulu; "Tampilkan lebih banyak" menambah 15 lagi sampai postingan pertama (lengkap dengan komentar).
+const PER_HALAMAN_TIMELINE = 15;
+const batasTimeline = ref(PER_HALAMAN_TIMELINE);
+const semuaTimeline = computed(() =>
   katalog.value
     .flatMap((g) => g.konten.map((k) => ({ key: `k${k.id}`, waktu: k.createdAt, konten: k, mataKuliah: g.kelas.namaMataKuliah, kelasNama: g.kelas.kelas })))
-    .sort((a, b) => new Date(b.waktu).getTime() - new Date(a.waktu).getTime())
-    .slice(0, BATAS_TIMELINE),
+    .sort((a, b) => new Date(b.waktu).getTime() - new Date(a.waktu).getTime()),
 );
+const timeline = computed(() => semuaTimeline.value.slice(0, batasTimeline.value));
+const sisaTimeline = computed(() => Math.max(0, semuaTimeline.value.length - timeline.value.length));
 
 // ---- Bagikan: pilih kelas lalu buka form konten baru ----
 const pilihKelasOpen = ref(false);
@@ -132,9 +135,16 @@ const ubah = async (k: KontenRingkas) => {
             :kelas-nama="it.kelasNama"
             @buka="buka(it.konten, `${it.mataKuliah} · Kelas ${it.kelasNama}`)"
           />
-          <div v-if="timeline.length >= BATAS_TIMELINE" class="text-center">
-            <RouterLink :to="{ name: 'dosen-elearning-timeline' }" class="text-label-md font-semibold text-primary hover:underline">Lihat timeline lengkap →</RouterLink>
+          <div v-if="sisaTimeline" class="text-center">
+            <button
+              type="button"
+              class="px-4 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest text-label-md font-semibold text-primary hover:border-primary transition"
+              @click="batasTimeline += PER_HALAMAN_TIMELINE"
+            >
+              Tampilkan lebih banyak ({{ sisaTimeline }} lagi)
+            </button>
           </div>
+          <div v-else-if="semuaTimeline.length > PER_HALAMAN_TIMELINE" class="text-center text-label-sm text-on-surface-variant">Sudah sampai postingan pertama.</div>
         </div>
 
         <!-- Katalog konten per kelas -->
